@@ -1,5 +1,28 @@
 import AppKit
+import Observation
 import SwiftUI
+
+@MainActor
+@Observable
+final class IslandSession {
+    var mode: IslandMode = .collapsed
+    var retainedMode: IslandMode = .expanded
+    var metrics: NotchMetrics
+    var panelSize: CGSize
+
+    init(metrics: NotchMetrics) {
+        self.metrics = metrics
+        self.panelSize = metrics.collapsedSize
+    }
+
+    var layoutMode: IslandMode {
+        if mode != .collapsed { return mode }
+        if panelSize.height > metrics.collapsedSize.height + 10 || panelSize.width > metrics.collapsedSize.width + 24 {
+            return retainedMode == .collapsed ? .expanded : retainedMode
+        }
+        return .collapsed
+    }
+}
 
 @MainActor
 final class IslandController {
@@ -7,7 +30,8 @@ final class IslandController {
     private var panel: NSPanel?
     private var hosting: IslandHostingView?
     private var metrics = NotchMetrics.current()
-    private var mode: IslandMode = .collapsed
+    private var session: IslandSession
+    private var animator: IslandFrameAnimator?
     private var mouseMonitor: Any?
     private var localMonitor: Any?
     private var collapseWork: DispatchWorkItem?
@@ -19,12 +43,16 @@ final class IslandController {
         self.store = store
         self.onOpenBoard = onOpenBoard
         self.onSelect = onSelect
+        self.session = IslandSession(metrics: NotchMetrics.current())
     }
 
     func start() {
         metrics = NotchMetrics.current()
+        session.metrics = metrics
+        let frame = currentTargetFrame()
+        session.panelSize = frame.size
         let panel = NSPanel(
-            contentRect: metrics.panelFrame(expanded: false, alerting: false),
+            contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -39,6 +67,7 @@ final class IslandController {
         panel.ignoresMouseEvents = false
 
         let hosting = IslandHostingView(rootView: makeView())
+        hosting.sizingOptions = []
         hosting.frame = panel.contentView?.bounds ?? .zero
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
@@ -46,6 +75,11 @@ final class IslandController {
 
         self.panel = panel
         self.hosting = hosting
+        animator = IslandFrameAnimator(panel: panel) { [weak self] frame in
+            self?.session.panelSize = frame.size
+            self?.hosting?.interactiveRect = CGRect(origin: .zero, size: frame.size)
+        }
+        animator?.jump(to: frame)
         installMonitors()
         _ = store.addListener { [weak self] _ in
             Task { @MainActor in
@@ -68,7 +102,7 @@ final class IslandController {
         alertWork?.cancel()
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.mode == .alerting else { return }
+            guard let self, self.session.mode == .alerting else { return }
             self.setMode(.collapsed)
         }
         alertWork = work
@@ -78,36 +112,51 @@ final class IslandController {
     private func makeView() -> IslandView {
         IslandView(
             store: store,
-            mode: mode,
-            metrics: metrics,
+            session: session,
             onOpenBoard: onOpenBoard,
             onSelect: onSelect
         )
     }
 
     private func refresh() {
-        hosting?.rootView = makeView()
         hosting?.interactiveRect = interactiveRect()
-        reposition()
+        syncFrame(animated: true)
     }
 
     private func reposition() {
         metrics = NotchMetrics.current()
-        let groupCount = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }.count
-        let frame = metrics.panelFrame(
-            expanded: mode == .expanded,
-            alerting: mode == .alerting,
-            taskCount: store.tasks.count,
-            groupCount: groupCount
-        )
-        panel?.setFrame(frame, display: true, animate: false)
-        hosting?.interactiveRect = interactiveRect()
+        session.metrics = metrics
+        syncFrame(animated: false)
     }
 
     private func setMode(_ mode: IslandMode) {
-        guard self.mode != mode else { return }
-        self.mode = mode
-        refresh()
+        guard session.mode != mode else { return }
+        if mode != .collapsed {
+            session.retainedMode = mode
+        }
+        session.mode = mode
+        syncFrame(animated: true)
+    }
+
+    private func syncFrame(animated: Bool) {
+        let frame = currentTargetFrame()
+        if animated {
+            animator?.animate(to: frame)
+        } else {
+            session.panelSize = frame.size
+            animator?.jump(to: frame)
+        }
+        hosting?.interactiveRect = interactiveRect()
+    }
+
+    private func currentTargetFrame() -> CGRect {
+        let groupCount = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }.count
+        return metrics.panelFrame(
+            expanded: session.mode == .expanded,
+            alerting: session.mode == .alerting,
+            taskCount: store.tasks.count,
+            groupCount: groupCount
+        )
     }
 
     private func interactiveRect() -> CGRect {
@@ -135,10 +184,10 @@ final class IslandController {
         let hoverRect = panel.frame.insetBy(dx: -8, dy: -6)
         if hoverRect.contains(location) {
             collapseWork?.cancel()
-            if mode != .expanded {
+            if session.mode != .expanded {
                 setMode(.expanded)
             }
-        } else if mode == .expanded {
+        } else if session.mode == .expanded {
             collapseWork?.cancel()
             let work = DispatchWorkItem { [weak self] in
                 self?.setMode(.collapsed)
@@ -155,5 +204,111 @@ final class IslandHostingView: NSHostingView<IslandView> {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard interactiveRect.contains(point) else { return nil }
         return super.hitTest(point)
+    }
+}
+
+@MainActor
+private final class IslandFrameAnimator: NSObject {
+    private weak var panel: NSPanel?
+    private let onFrame: (CGRect) -> Void
+    private var displayLink: CADisplayLink?
+    private var current = CGRect.zero
+    private var target = CGRect.zero
+    private var velocity = CGVector(dx: 0, dy: 0)
+    private var sizeVelocity = CGVector(dx: 0, dy: 0)
+    private var lastTick = CACurrentMediaTime()
+
+    init(panel: NSPanel, onFrame: @escaping (CGRect) -> Void) {
+        self.panel = panel
+        self.onFrame = onFrame
+        self.current = panel.frame
+        self.target = panel.frame
+        super.init()
+    }
+
+    func jump(to frame: CGRect) {
+        stop()
+        current = frame
+        target = frame
+        velocity = .zero
+        sizeVelocity = .zero
+        apply(frame)
+    }
+
+    func animate(to frame: CGRect) {
+        target = frame
+        if current == .zero {
+            current = panel?.frame ?? frame
+        }
+        start()
+    }
+
+    private func start() {
+        guard displayLink == nil, let panel else { return }
+        lastTick = CACurrentMediaTime()
+        let link = panel.displayLink(target: self, selector: #selector(step(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stop() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        tick()
+    }
+
+    private func tick() {
+        let now = CACurrentMediaTime()
+        let dt = min(max(now - lastTick, 1.0 / 120.0), 1.0 / 30.0)
+        lastTick = now
+
+        current.size.width = spring(current.size.width, target.size.width, velocity: &sizeVelocity.dx, dt: dt)
+        current.size.height = spring(current.size.height, target.size.height, velocity: &sizeVelocity.dy, dt: dt)
+        // Keep the top edge pinned to the notch while the panel grows and shrinks.
+        current.origin.x = target.midX - current.size.width / 2
+        current.origin.y = target.maxY - current.size.height
+        velocity = .zero
+
+        if settled {
+            current = target
+            velocity = .zero
+            sizeVelocity = .zero
+            apply(current)
+            stop()
+            return
+        }
+        apply(current)
+    }
+
+    private var settled: Bool {
+        abs(current.origin.x - target.origin.x) < 0.35
+            && abs(current.origin.y - target.origin.y) < 0.35
+            && abs(current.size.width - target.size.width) < 0.35
+            && abs(current.size.height - target.size.height) < 0.35
+            && abs(sizeVelocity.dx) < 8
+            && abs(sizeVelocity.dy) < 8
+    }
+
+    private func spring(_ value: CGFloat, _ target: CGFloat, velocity: inout CGFloat, dt: CGFloat) -> CGFloat {
+        let response: CGFloat = 0.42
+        let damping: CGFloat = 0.88
+        let omega = 2 * .pi / response
+        let stiffness = omega * omega
+        let dampingCoeff = 2 * damping * omega
+        let acceleration = -stiffness * (value - target) - dampingCoeff * velocity
+        velocity += acceleration * dt
+        return value + velocity * dt
+    }
+
+    private func apply(_ frame: CGRect) {
+        panel?.setFrame(frame, display: true)
+        if let content = panel?.contentView {
+            content.frame = CGRect(origin: .zero, size: frame.size)
+            content.subviews.forEach { $0.frame = content.bounds }
+        }
+        onFrame(frame)
     }
 }

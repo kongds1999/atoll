@@ -8,17 +8,18 @@ enum IslandMode: Equatable {
 
 struct IslandView: View {
     @Bindable var store: BoardStore
-    var mode: IslandMode
-    var metrics: NotchMetrics
+    @Bindable var session: IslandSession
     var onOpenBoard: () -> Void
     var onSelect: (BoardTask) -> Void
+
+    private var mode: IslandMode { session.layoutMode }
+    private var metrics: NotchMetrics { session.metrics }
 
     var body: some View {
         VStack(spacing: 0) {
             island
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .padding(.top, metrics.hasPhysicalNotch ? 0 : 0)
     }
 
     private var island: some View {
@@ -37,7 +38,7 @@ struct IslandView: View {
         .background(OverlaySurface(cornerRadius: metrics.hasPhysicalNotch && mode == .collapsed ? 12 : AtollTheme.islandRadius))
         .clipShape(RoundedRectangle(cornerRadius: metrics.hasPhysicalNotch && mode == .collapsed ? 12 : AtollTheme.islandRadius, style: .continuous))
         .shadow(color: .black.opacity(metrics.hasPhysicalNotch ? 0 : 0.18), radius: 16, y: 8)
-        .animation(.spring(response: 0.36, dampingFraction: 0.78), value: mode)
+        .animation(.spring(response: 0.42, dampingFraction: 0.88), value: mode)
     }
 
     private var header: some View {

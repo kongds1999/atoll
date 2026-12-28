@@ -1,9 +1,9 @@
 # Architecture
 
-Atoll is a local-first macOS app. The board, island, CLI, and inbox all write through one SQLite database.
+Atoll is a local-first macOS app. The board, island, MCP server, CLI, and inbox all write through one SQLite database.
 
 ```
-Agent / CLI / inbox
+Agent MCP (stdio `atoll mcp` or POST /mcp)
         │
         ▼
  Local API  127.0.0.1:47821
@@ -20,7 +20,7 @@ Agent / CLI / inbox
 
 - `Domain`: task, status, session models. No UI, no I/O.
 - `Store`: SQLite schema, migrations, monotonic numbering.
-- `Server`: loopback HTTP + SSE. Token required except `/v1/health`.
+- `Server`: loopback HTTP + SSE, plus MCP JSON-RPC at `POST /mcp`. Token required except `/v1/health`.
 - `Notch`: screen geometry and a non-activating `NSPanel`.
 - `UI`: board, detail overlay, island. Detail uses the same dark rounded overlay surface as the island.
 

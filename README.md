@@ -1,6 +1,6 @@
 # Atoll
 
-本地 Mac 上的 agent 任务看板。应用常驻本机，任务存在 SQLite 里，Grok Build / Codex / Claude / Cursor 等会话通过本地接口或 `atoll` 命令更新状态。未知来源会显示通用 fallback icon。
+本地 Mac 上的 agent 任务看板。应用常驻本机，任务存在 SQLite 里。任意本机 agent 通过 MCP 接入：stdio 命令是 `atoll mcp`，也可以 `POST http://127.0.0.1:47821/mcp`。未知来源会显示通用 fallback icon。
 
 看板列：
 
@@ -19,7 +19,7 @@
 - **原生 SwiftUI + AppKit**：刘海几何、非激活浮层、菜单栏和系统通知都走系统能力，不套一层浏览器。
 - **零第三方运行时依赖**：SQLite、Network.framework、UserNotifications 都是系统库。安装包小，启动快，后续升级不被外部框架绑死。
 - **本地优先**：数据在 `~/Library/Application Support/Atoll/board.sqlite`，接口只监听 `127.0.0.1`。
-- **可演化接口**：版本化 HTTP API、CLI、inbox 投递、`atoll://` 深链。以后加新的 agent 连接器，不用改看板本身。
+- **MCP 接入**：`atoll mcp` 和 `POST /mcp` 把看板暴露成标准 MCP 工具。HTTP API、CLI、inbox 和 `atoll://` 深链仍可用。
 
 这不是演示壳。任务创建、编号、会话绑定、状态流转、持久化和通知都走同一套存储。
 
@@ -43,17 +43,22 @@ open "$(xcodebuild -scheme Atoll -configuration Debug -showBuildSettings | awk -
 
 ## 给 agent 用
 
-```bash
-# 构建 CLI
-xcodebuild -scheme AtollCLI -configuration Debug -destination 'platform=macOS' build
+先打开 Atoll，再把 MCP 配进 agent：
 
-atoll create --title "做任务看板" --progress "正在接本地接口" --session bc-xxxx --session-title "Mac agent 任务看板"
-atoll move 1 --to in_progress
-atoll update 1 --progress "看板已能显示会话绑定"
-atoll move 1 --to for_review
+```json
+{
+  "mcpServers": {
+    "atoll": {
+      "command": "atoll",
+      "args": ["mcp"]
+    }
+  }
+}
 ```
 
-也可以把 JSON 丢进 `~/Library/Application Support/Atoll/inbox/`。
+工具：`list_tasks`、`get_task`、`create_task`、`update_task`、`move_task`、`bind_session`、`delete_task`。详见 `docs/MCP.md`。
+
+也可以继续用 CLI 或把 JSON 丢进 `~/Library/Application Support/Atoll/inbox/`。
 
 状态值：`queued` | `in_progress` | `for_review` | `done` | `canceled`
 

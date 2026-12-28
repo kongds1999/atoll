@@ -38,6 +38,10 @@ Create body:
 
 `PATCH /v1/tasks/:number` 可以只改 `detail` 备注。
 
+## MCP
+
+`POST /mcp` 接受 JSON-RPC。stdio 入口是 `atoll mcp`。工具和传输见 `docs/MCP.md`。
+
 ## Events
 
 - `GET /v1/events` Server-Sent Events。只推送当前变化，不保存历史记录。

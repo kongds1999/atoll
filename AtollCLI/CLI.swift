@@ -53,6 +53,8 @@ struct AtollCLI {
                 throw CLIError.message("bind 需要 --session")
             }
             print(try request(method: "PATCH", path: "/v1/tasks/\(number)", json: ["session": session]))
+        case "mcp":
+            try MCPStdio.run()
         default:
             throw CLIError.message("未知命令 \(command)\n\n\(help)")
         }
@@ -68,6 +70,10 @@ struct AtollCLI {
     atoll move 12 --to in_progress
     atoll update 12 --progress "正在改接口" --detail "备注"
     atoll bind 12 --session bc-… --session-title "会话名" --source grok-build
+    atoll mcp
+
+    MCP：在 agent 里把命令配成 `atoll mcp`。应用需先打开。
+    也可以 POST http://127.0.0.1:47821/mcp ，并带上本地令牌。
 
     状态：queued | in_progress | for_review | done | canceled
     来源：grok-build | cursor | claude | codex | gemini | copilot | windsurf | custom
