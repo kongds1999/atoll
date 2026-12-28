@@ -161,7 +161,9 @@ final class AppRuntime {
         let customIDs = ids.filter { id in
             !id.rawValue.hasPrefix("NSToolbar") && !id.rawValue.hasPrefix("com.apple.SwiftUI")
         }
-        guard let toggleID = customIDs.last, ids.last != toggleID else { return }
+        // Plus is declared first, the detail toggle second. Wait until both exist so a
+        // partial toolbar cannot move the add button to the trailing edge.
+        guard customIDs.count >= 2, let toggleID = customIDs.last, ids.last != toggleID else { return }
         ids.removeAll { $0 == toggleID }
         let insertAt = min((ids.firstIndex(of: searchID) ?? searchIndex) + 1, ids.count)
         ids.insert(toggleID, at: insertAt)

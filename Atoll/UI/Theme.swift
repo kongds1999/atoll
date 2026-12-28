@@ -141,7 +141,9 @@ private struct OverlayEscapeMonitor: NSViewRepresentable {
             guard monitor == nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard let self, self.isActive, event.keyCode == 53 else { return event }
-                if NSApp.keyWindow?.attachedSheet != nil { return event }
+                if let keyWindow = NSApp.keyWindow, keyWindow.attachedSheet != nil || keyWindow.sheetParent != nil {
+                    return event
+                }
                 self.onEscape()
                 return nil
             }
