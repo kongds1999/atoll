@@ -1,0 +1,46 @@
+# Architecture
+
+Atoll is a local-first macOS app. The board, island, CLI, and inbox all write through one SQLite database.
+
+```
+Agent / CLI / inbox
+        │
+        ▼
+ Local API  127.0.0.1:47821
+        │
+        ▼
+   BoardStore  ──►  BoardDatabase (SQLite WAL)
+        │
+        ├── Board window
+        ├── Notch island
+        └── Status notifications
+```
+
+## Layers
+
+- `Domain`: task, status, session models. No UI, no I/O.
+- `Store`: SQLite schema, migrations, monotonic numbering.
+- `Server`: loopback HTTP + SSE. Token required except `/v1/health`.
+- `Notch`: screen geometry and a non-activating `NSPanel`.
+- `UI`: board, detail, island.
+
+## Numbering
+
+`meta.next_number` only increases. Deleting a task does not recycle its number. Display format is `#001`.
+
+## Session binding
+
+A task stores:
+
+- session id
+- title
+- source (`grok-build`, `cursor`, `claude`, `custom`)
+- URL
+- session status
+- last activity
+
+Grok Build ids that start with `bc-` get a default `https://cursor.com/agents/<id>` URL.
+
+## Evolution
+
+New connectors should write through the API or inbox, not the UI. Schema changes go through `schema_version` migrations. The CLI stays a thin HTTP client so other languages can do the same.

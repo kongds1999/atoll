@@ -1,0 +1,177 @@
+import AppKit
+import SwiftUI
+
+@main
+struct AtollApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+
+    var body: some Scene {
+        Window("Atoll", id: "board") {
+            BoardView(store: AppRuntime.shared.store)
+                .frame(minWidth: 1080, minHeight: 680)
+        }
+        .defaultSize(width: 1280, height: 760)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("新建任务") {
+                    NotificationCenter.default.post(name: .atollNewTask, object: nil)
+                }
+                .keyboardShortcut("n")
+            }
+        }
+
+        MenuBarExtra("Atoll", systemImage: "rectangle.3.group") {
+            MenuBarContent(store: AppRuntime.shared.store)
+        }
+
+        Settings {
+            SettingsView()
+        }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        AppRuntime.shared.start()
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async {
+            AppRuntime.fitBoardWindow()
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            AppRuntime.shared.open(url)
+        }
+    }
+}
+
+@MainActor
+final class AppRuntime {
+    static let shared = AppRuntime()
+
+    let store: BoardStore
+    private let notifier = StatusNotifier()
+    private var server: LocalAPIServer?
+    private var inbox: InboxWatcher?
+    private var island: IslandController?
+    private var started = false
+
+    private init() {
+        do {
+            let database = try BoardDatabase.openDefault()
+            store = BoardStore(database: database)
+        } catch {
+            fatalError("无法打开本地看板数据库：\(error.localizedDescription)")
+        }
+    }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        notifier.prepare()
+
+        do {
+            let token = try AppPaths.loadOrCreateToken()
+            let server = LocalAPIServer(store: store, token: token)
+            try server.start()
+            self.server = server
+        } catch {
+            store.reload()
+            NSLog("Atoll API failed: \(error.localizedDescription)")
+        }
+
+        let inbox = InboxWatcher(store: store)
+        inbox.start()
+        self.inbox = inbox
+
+        let island = IslandController(
+            store: store,
+            onOpenBoard: { Self.openBoard() },
+            onSelect: { task in
+                self.store.selectedTaskID = task.id
+                Self.openBoard()
+            }
+        )
+        island.start()
+        self.island = island
+
+        _ = store.addListener { [weak self] event in
+            Task { @MainActor in
+                guard let self, let event, event.kind == "status" else { return }
+                let task = self.store.tasks.first { $0.id == event.taskID }
+                self.notifier.announce(event, task: task)
+                self.island?.presentStatusChange()
+            }
+        }
+    }
+
+    func open(_ url: URL) {
+        guard url.scheme == "atoll" else { return }
+        if url.host == "task", let number = Int(url.lastPathComponent.replacingOccurrences(of: "#", with: "")) {
+            if let task = try? store.task(number: number) {
+                store.selectedTaskID = task.id
+            }
+        }
+        Self.openBoard()
+    }
+
+    static func openBoard() {
+        NSApp.activate(ignoringOtherApps: true)
+        fitBoardWindow()
+        if let window = NSApp.windows.first(where: { $0.title == "Atoll" || $0.identifier?.rawValue == "board" }) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            NSApp.windows.first?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    static func fitBoardWindow() {
+        guard let screen = NSScreen.main else { return }
+        let frame = screen.visibleFrame.insetBy(dx: 4, dy: 6)
+        if let window = NSApp.windows.first(where: { $0.title == "Atoll" }) {
+            window.setFrame(frame, display: true)
+        }
+    }
+}
+
+private struct MenuBarContent: View {
+    @Bindable var store: BoardStore
+
+    var body: some View {
+        Text("\(store.activeCount) 个活跃任务")
+        Divider()
+        ForEach(store.tasks.filter { $0.status == .inProgress || $0.status == .forReview }.prefix(6)) { task in
+            Button("\(task.displayNumber)  \(task.title)") {
+                store.selectedTaskID = task.id
+                AppRuntime.openBoard()
+            }
+        }
+        Divider()
+        Button("打开看板") { AppRuntime.openBoard() }
+        Button("退出 Atoll") { NSApp.terminate(nil) }
+    }
+}
+
+private struct SettingsView: View {
+    var body: some View {
+        Form {
+            LabeledContent("本地接口", value: "http://127.0.0.1:\(AppPaths.apiPort)")
+            LabeledContent("数据目录", value: (try? AppPaths.supportDirectory.path) ?? "")
+            Text("Agent 通过 atoll CLI 或本地接口更新任务。状态变化会同时出现在刘海岛和系统通知里。")
+                .foregroundStyle(.secondary)
+        }
+        .padding(20)
+        .frame(width: 460)
+    }
+}
+
+extension Notification.Name {
+    static let atollNewTask = Notification.Name("atollNewTask")
+}

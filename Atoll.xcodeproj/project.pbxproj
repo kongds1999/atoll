@@ -1,0 +1,594 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		075B07B9E909E67352F2C405 /* SQLite.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6ED82172FDB66EDDBCA18CC /* SQLite.swift */; };
+		26502CDD1F969B7C27EE4281 /* NotchGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */; };
+		281B76FF0EC37C19B9A64F28 /* AtollApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78BE2C810274A401A578AE9B /* AtollApp.swift */; };
+		288B8097B3D8E1ED60CC98DF /* LocalAPIServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0743ABC843CEC912E37329AA /* LocalAPIServer.swift */; };
+		3BD27B09C858D4F18807F966 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA954917272480D18014447C /* Theme.swift */; };
+		3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8258DA7B1533C9ED191DFE36 /* BoardView.swift */; };
+		460A80369F46C2F7CD66610B /* StatusNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */; };
+		484ABE08C59E3045F439CF47 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */; };
+		4CA05A2A35ACFB7BAADF9F71 /* BoardDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */; };
+		6AC3523148EF1B63AD2C49A4 /* IslandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C825BCE57810B19DD13E8737 /* IslandView.swift */; };
+		93EA14CF482F52B211484F30 /* InboxWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */; };
+		C0ABD7D29FFF9DA3005C9C5A /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477712E14178FACC6ABC397A /* AppPaths.swift */; };
+		C149538FC7E44FEE6280D49A /* CLI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5774FE9DB09CE2DC35BAFD3 /* CLI.swift */; };
+		E481E70899CD08DBD5151FC0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA0C9D4F524C19F3C32E9AA2 /* Assets.xcassets */; };
+		E8616D882F61F8231CD74A79 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B920BA09AE2DAF6C824F79 /* Models.swift */; };
+		E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C625AE991A36E53ABF996E57 /* BoardDatabase.swift */; };
+		E8E816C38F35E4716BA855B7 /* IslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E4BDA55BECAED9621FF2E0 /* IslandController.swift */; };
+		EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BBD05F572EAC0B40452D35E /* BoardStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D5B6F16F38F86A1A1523F338 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 206026AFBD190EFEF2ED9939 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B24F0D6E3072D7CE7BFB22C2;
+			remoteInfo = Atoll;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		03E4BDA55BECAED9621FF2E0 /* IslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandController.swift; sourceTree = "<group>"; };
+		0743ABC843CEC912E37329AA /* LocalAPIServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAPIServer.swift; sourceTree = "<group>"; };
+		0BBD05F572EAC0B40452D35E /* BoardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardStore.swift; sourceTree = "<group>"; };
+		1A359F33125257CFB8C331E6 /* AtollTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AtollTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusNotifier.swift; sourceTree = "<group>"; };
+		2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
+		477712E14178FACC6ABC397A /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
+		78BE2C810274A401A578AE9B /* AtollApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtollApp.swift; sourceTree = "<group>"; };
+		8258DA7B1533C9ED191DFE36 /* BoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardView.swift; sourceTree = "<group>"; };
+		8299E74452A99306822C8760 /* Atoll.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Atoll.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D5C56840275D29F41610E1D /* AtollCLI */ = {isa = PBXFileReference; includeInIndex = 0; path = AtollCLI; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxWatcher.swift; sourceTree = "<group>"; };
+		B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDetailView.swift; sourceTree = "<group>"; };
+		C625AE991A36E53ABF996E57 /* BoardDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDatabase.swift; sourceTree = "<group>"; };
+		C825BCE57810B19DD13E8737 /* IslandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandView.swift; sourceTree = "<group>"; };
+		D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDatabaseTests.swift; sourceTree = "<group>"; };
+		D6ED82172FDB66EDDBCA18CC /* SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLite.swift; sourceTree = "<group>"; };
+		E1B920BA09AE2DAF6C824F79 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		EA0C9D4F524C19F3C32E9AA2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EA954917272480D18014447C /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		F5774FE9DB09CE2DC35BAFD3 /* CLI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLI.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2E12D40FA6CB633187B736E3 /* Notch */ = {
+			isa = PBXGroup;
+			children = (
+				03E4BDA55BECAED9621FF2E0 /* IslandController.swift */,
+				2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */,
+			);
+			path = Notch;
+			sourceTree = "<group>";
+		};
+		4388DBB98F8F66E4CCF7A04F = {
+			isa = PBXGroup;
+			children = (
+				B413F3A1199D63EE56AEE0DD /* Atoll */,
+				592944F0EA91C947A9B8092F /* AtollCLI */,
+				E1827A41591EAB91EB5EFA46 /* AtollTests */,
+				7F6F70056F8907D519EDE264 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		55158326E12DF66544ACA224 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				8258DA7B1533C9ED191DFE36 /* BoardView.swift */,
+				C825BCE57810B19DD13E8737 /* IslandView.swift */,
+				B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */,
+				EA954917272480D18014447C /* Theme.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		592944F0EA91C947A9B8092F /* AtollCLI */ = {
+			isa = PBXGroup;
+			children = (
+				F5774FE9DB09CE2DC35BAFD3 /* CLI.swift */,
+			);
+			path = AtollCLI;
+			sourceTree = "<group>";
+		};
+		5F7D7D32A6B0016039624F77 /* Domain */ = {
+			isa = PBXGroup;
+			children = (
+				E1B920BA09AE2DAF6C824F79 /* Models.swift */,
+			);
+			path = Domain;
+			sourceTree = "<group>";
+		};
+		73A1368C5CC3782851B2D3F6 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				78BE2C810274A401A578AE9B /* AtollApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		73D8BC0D7055185F9866E10B /* Server */ = {
+			isa = PBXGroup;
+			children = (
+				0743ABC843CEC912E37329AA /* LocalAPIServer.swift */,
+			);
+			path = Server;
+			sourceTree = "<group>";
+		};
+		790B73A5B69B0302538B8034 /* Support */ = {
+			isa = PBXGroup;
+			children = (
+				477712E14178FACC6ABC397A /* AppPaths.swift */,
+				9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */,
+				25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */,
+			);
+			path = Support;
+			sourceTree = "<group>";
+		};
+		7F6F70056F8907D519EDE264 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8299E74452A99306822C8760 /* Atoll.app */,
+				8D5C56840275D29F41610E1D /* AtollCLI */,
+				1A359F33125257CFB8C331E6 /* AtollTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A8B71D537FA579AE7E0D3A28 /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				C625AE991A36E53ABF996E57 /* BoardDatabase.swift */,
+				0BBD05F572EAC0B40452D35E /* BoardStore.swift */,
+				D6ED82172FDB66EDDBCA18CC /* SQLite.swift */,
+			);
+			path = Store;
+			sourceTree = "<group>";
+		};
+		B413F3A1199D63EE56AEE0DD /* Atoll */ = {
+			isa = PBXGroup;
+			children = (
+				EA0C9D4F524C19F3C32E9AA2 /* Assets.xcassets */,
+				73A1368C5CC3782851B2D3F6 /* App */,
+				5F7D7D32A6B0016039624F77 /* Domain */,
+				2E12D40FA6CB633187B736E3 /* Notch */,
+				73D8BC0D7055185F9866E10B /* Server */,
+				A8B71D537FA579AE7E0D3A28 /* Store */,
+				790B73A5B69B0302538B8034 /* Support */,
+				55158326E12DF66544ACA224 /* UI */,
+			);
+			path = Atoll;
+			sourceTree = "<group>";
+		};
+		E1827A41591EAB91EB5EFA46 /* AtollTests */ = {
+			isa = PBXGroup;
+			children = (
+				D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */,
+			);
+			path = AtollTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		92EBE08B9235D42D93D098D1 /* AtollCLI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F0E1D637FA5D7E53D6D3A248 /* Build configuration list for PBXNativeTarget "AtollCLI" */;
+			buildPhases = (
+				793ACFDCA0031E5A4B38C895 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = AtollCLI;
+			packageProductDependencies = (
+			);
+			productName = AtollCLI;
+			productReference = 8D5C56840275D29F41610E1D /* AtollCLI */;
+			productType = "com.apple.product-type.tool";
+		};
+		B0566D1844CAF990FCC4A283 /* AtollTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AFB5F140C82022BD6820B22F /* Build configuration list for PBXNativeTarget "AtollTests" */;
+			buildPhases = (
+				08271EB0D903F5D9A40D2A9D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2EA2CCBCCF4136318781E318 /* PBXTargetDependency */,
+			);
+			name = AtollTests;
+			packageProductDependencies = (
+			);
+			productName = AtollTests;
+			productReference = 1A359F33125257CFB8C331E6 /* AtollTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B24F0D6E3072D7CE7BFB22C2 /* Atoll */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 54314C6B8BEB7305767AA67F /* Build configuration list for PBXNativeTarget "Atoll" */;
+			buildPhases = (
+				255C83C151DDC25B6D8EFD70 /* Sources */,
+				49D3751C96A55D5923241B66 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Atoll;
+			packageProductDependencies = (
+			);
+			productName = Atoll;
+			productReference = 8299E74452A99306822C8760 /* Atoll.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		206026AFBD190EFEF2ED9939 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = D93D14E6E221F4A35E467AD1 /* Build configuration list for PBXProject "Atoll" */;
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = 4388DBB98F8F66E4CCF7A04F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7F6F70056F8907D519EDE264 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B24F0D6E3072D7CE7BFB22C2 /* Atoll */,
+				92EBE08B9235D42D93D098D1 /* AtollCLI */,
+				B0566D1844CAF990FCC4A283 /* AtollTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		49D3751C96A55D5923241B66 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E481E70899CD08DBD5151FC0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		08271EB0D903F5D9A40D2A9D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4CA05A2A35ACFB7BAADF9F71 /* BoardDatabaseTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		255C83C151DDC25B6D8EFD70 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C0ABD7D29FFF9DA3005C9C5A /* AppPaths.swift in Sources */,
+				281B76FF0EC37C19B9A64F28 /* AtollApp.swift in Sources */,
+				E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */,
+				EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */,
+				3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */,
+				93EA14CF482F52B211484F30 /* InboxWatcher.swift in Sources */,
+				E8E816C38F35E4716BA855B7 /* IslandController.swift in Sources */,
+				6AC3523148EF1B63AD2C49A4 /* IslandView.swift in Sources */,
+				288B8097B3D8E1ED60CC98DF /* LocalAPIServer.swift in Sources */,
+				E8616D882F61F8231CD74A79 /* Models.swift in Sources */,
+				26502CDD1F969B7C27EE4281 /* NotchGeometry.swift in Sources */,
+				075B07B9E909E67352F2C405 /* SQLite.swift in Sources */,
+				460A80369F46C2F7CD66610B /* StatusNotifier.swift in Sources */,
+				484ABE08C59E3045F439CF47 /* TaskDetailView.swift in Sources */,
+				3BD27B09C858D4F18807F966 /* Theme.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		793ACFDCA0031E5A4B38C895 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C149538FC7E44FEE6280D49A /* CLI.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2EA2CCBCCF4136318781E318 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B24F0D6E3072D7CE7BFB22C2 /* Atoll */;
+			targetProxy = D5B6F16F38F86A1A1523F338 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1F8CAC7731E8AAFE316C6D92 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.board.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Atoll.app/Contents/MacOS/Atoll";
+			};
+			name = Release;
+		};
+		27FE2224C219E5BAD41C2321 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.cli;
+				PRODUCT_NAME = atoll;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		3B637730149A1ABC7D80F076 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.cli;
+				PRODUCT_NAME = atoll;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		401A70EEB26E7041B16BF968 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.board.tests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Atoll.app/Contents/MacOS/Atoll";
+			};
+			name = Debug;
+		};
+		4B26D1A1937E66A8E5145095 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Atoll/Atoll.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Atoll/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.board;
+				PRODUCT_NAME = Atoll;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		5C5EFA2BBDF6127F218DC8C3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		9B864D23E4A5F1DE48679EFE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Atoll/Atoll.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Atoll/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = app.atoll.board;
+				PRODUCT_NAME = Atoll;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		E551DCC06A73CA71A24321CE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = YES;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		54314C6B8BEB7305767AA67F /* Build configuration list for PBXNativeTarget "Atoll" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9B864D23E4A5F1DE48679EFE /* Debug */,
+				4B26D1A1937E66A8E5145095 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AFB5F140C82022BD6820B22F /* Build configuration list for PBXNativeTarget "AtollTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				401A70EEB26E7041B16BF968 /* Debug */,
+				1F8CAC7731E8AAFE316C6D92 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D93D14E6E221F4A35E467AD1 /* Build configuration list for PBXProject "Atoll" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E551DCC06A73CA71A24321CE /* Debug */,
+				5C5EFA2BBDF6127F218DC8C3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F0E1D637FA5D7E53D6D3A248 /* Build configuration list for PBXNativeTarget "AtollCLI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B637730149A1ABC7D80F076 /* Debug */,
+				27FE2224C219E5BAD41C2321 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 206026AFBD190EFEF2ED9939 /* Project object */;
+}
