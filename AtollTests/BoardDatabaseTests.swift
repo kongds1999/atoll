@@ -145,6 +145,23 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertThrowsError(try InboxParser.payload(from: partial))
     }
 
+    func testInboxStampChangesWhenAFileIsReplaced() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("atoll-inbox-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let file = directory.appendingPathComponent("task.json")
+        try #"{"title":"第一份"}"#.write(to: file, atomically: true, encoding: .utf8)
+        let first = try XCTUnwrap(InboxFileStamp.read(file))
+
+        try FileManager.default.removeItem(at: file)
+        try #"{"title":"第二份","progress":"替换"}"#.write(to: file, atomically: true, encoding: .utf8)
+        let second = try XCTUnwrap(InboxFileStamp.read(file))
+
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(InboxFileStamp.read(file), second)
+    }
+
     func testAnnouncementTitleIsClipped() {
         XCTAssertEqual(BoardTask.clippedAnnouncementTitle("短标题"), "短标题")
         let long = String(repeating: "题", count: BoardTask.announcementTitleLimit + 6)

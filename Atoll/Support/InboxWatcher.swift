@@ -7,7 +7,10 @@ final class InboxWatcher: @unchecked Sendable {
     private var source: DispatchSourceFileSystemObject?
     private var descriptor: CInt = -1
     private let queue = DispatchQueue(label: "app.atoll.board.inbox")
-    private var processing: Set<URL> = []
+    private var processing: [URL: InboxFileStamp] = [:]
+    private var firstSeen: [URL: Date] = [:]
+    private var drainScheduled = false
+    private let settleTimeout: TimeInterval = 8
 
     init(store: BoardStore) {
         self.store = store
@@ -20,9 +23,7 @@ final class InboxWatcher: @unchecked Sendable {
         let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .extend, .attrib], queue: queue)
         source.setEventHandler { [weak self] in
             // Writers often create the file before the JSON is complete.
-            self?.queue.asyncAfter(deadline: .now() + 0.2) {
-                self?.drain()
-            }
+            self?.scheduleDrain(after: 0.2)
         }
         source.setCancelHandler { [weak self] in
             if let descriptor = self?.descriptor, descriptor >= 0 {
@@ -41,24 +42,45 @@ final class InboxWatcher: @unchecked Sendable {
         source = nil
     }
 
-    private func drain() {
-        guard let directory = try? AppPaths.inboxDirectory else { return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where file.pathExtension.lowercased() == "json" {
-            process(file)
+    private func scheduleDrain(after delay: TimeInterval) {
+        guard !drainScheduled else { return }
+        drainScheduled = true
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.drainScheduled = false
+            self.drain()
         }
     }
 
-    private func process(_ file: URL) {
-        guard !processing.contains(file) else { return }
-        guard isSettled(file) else {
-            queue.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                self?.drain()
+    private func drain() {
+        guard let directory = try? AppPaths.inboxDirectory else { return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        let present = Set(files)
+        firstSeen = firstSeen.filter { present.contains($0.key) }
+        var needsRetry = false
+        for file in files where file.pathExtension.lowercased() == "json" {
+            if process(file) == .retry {
+                needsRetry = true
             }
-            return
         }
-        guard let data = try? Data(contentsOf: file), !data.isEmpty else { return }
-        processing.insert(file)
+        if needsRetry {
+            scheduleDrain(after: 0.2)
+        }
+    }
+
+    private enum ProcessResult {
+        case done
+        case retry
+        case skipped
+    }
+
+    private func process(_ file: URL) -> ProcessResult {
+        guard processing[file] == nil else { return .skipped }
+        guard isSettled(file), let stamp = InboxFileStamp.read(file), let data = try? Data(contentsOf: file), !data.isEmpty else {
+            return waitOrArchive(file)
+        }
+        firstSeen.removeValue(forKey: file)
+        processing[file] = stamp
         Task { @MainActor in
             do {
                 switch try InboxParser.payload(from: data) {
@@ -68,24 +90,48 @@ final class InboxWatcher: @unchecked Sendable {
                     let task = try store.task(number: number)
                     _ = try store.update(id: task.id, patch: patch)
                 }
-                try? FileManager.default.removeItem(at: file)
-            } catch {
-                if self.isRecentlyModified(file, within: 2) {
-                    self.queue.async {
-                        self.processing.remove(file)
-                    }
-                    self.queue.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                        self?.drain()
-                    }
-                    return
+                self.queue.async {
+                    self.finish(file, stamp: stamp, applied: true)
                 }
-                NSLog("Atoll inbox ignored \(file.lastPathComponent): \(error.localizedDescription)")
-                self.archiveFailed(file)
-            }
-            self.queue.async {
-                self.processing.remove(file)
+            } catch {
+                self.queue.async {
+                    if self.isRecentlyModified(file, within: 2), InboxFileStamp.read(file) == stamp {
+                        self.processing.removeValue(forKey: file)
+                        self.scheduleDrain(after: 0.25)
+                        return
+                    }
+                    NSLog("Atoll inbox ignored \(file.lastPathComponent): \(error.localizedDescription)")
+                    self.finish(file, stamp: stamp, applied: false)
+                }
             }
         }
+        return .done
+    }
+
+    private func waitOrArchive(_ file: URL) -> ProcessResult {
+        let seen = firstSeen[file] ?? Date()
+        firstSeen[file] = seen
+        if Date().timeIntervalSince(seen) >= settleTimeout {
+            NSLog("Atoll inbox ignored abandoned file \(file.lastPathComponent)")
+            archiveFailed(file)
+            firstSeen.removeValue(forKey: file)
+            return .done
+        }
+        return .retry
+    }
+
+    private func finish(_ file: URL, stamp: InboxFileStamp, applied: Bool) {
+        processing.removeValue(forKey: file)
+        // A later drop can reuse the same name. Only remove or archive the
+        // file this pass actually read.
+        if InboxFileStamp.read(file) == stamp {
+            if applied {
+                try? FileManager.default.removeItem(at: file)
+            } else {
+                archiveFailed(file)
+            }
+        }
+        drain()
     }
 
     private func isSettled(_ file: URL) -> Bool {
@@ -106,6 +152,20 @@ final class InboxWatcher: @unchecked Sendable {
         let destination = failed.appendingPathComponent(file.lastPathComponent)
         try? FileManager.default.removeItem(at: destination)
         try? FileManager.default.moveItem(at: file, to: destination)
+    }
+}
+
+struct InboxFileStamp: Equatable {
+    var inode: UInt64
+    var size: Int
+    var modified: TimeInterval
+
+    static func read(_ file: URL) -> InboxFileStamp? {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: file.path) else { return nil }
+        let inode = (attrs[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0
+        let size = (attrs[.size] as? NSNumber)?.intValue ?? 0
+        let modified = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return InboxFileStamp(inode: inode, size: size, modified: modified)
     }
 }
 
