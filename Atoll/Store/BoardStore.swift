@@ -5,7 +5,6 @@ import Observation
 @Observable
 final class BoardStore {
     private(set) var tasks: [BoardTask] = []
-    private(set) var events: [StatusEvent] = []
     private(set) var lastError: String?
     var selectedTaskID: UUID?
     var highlightedEvent: StatusEvent?
@@ -38,7 +37,6 @@ final class BoardStore {
     func reload() {
         do {
             tasks = try database.allTasks()
-            events = try database.recentEvents()
             lastError = nil
         } catch {
             lastError = error.localizedDescription
@@ -49,7 +47,9 @@ final class BoardStore {
     func create(_ draft: TaskDraft) throws -> BoardTask {
         let task = try database.create(draft)
         reload()
-        notify(nil)
+        let event = StatusEvent.created(for: task)
+        highlightedEvent = event
+        notify(event)
         return task
     }
 
@@ -57,7 +57,7 @@ final class BoardStore {
     func update(id: UUID, patch: TaskPatch) throws -> BoardTask {
         let (task, event) = try database.update(id: id, patch: patch)
         reload()
-        if let event, event.kind == "status" {
+        if let event, event.shouldAnnounce {
             highlightedEvent = event
         }
         notify(event)

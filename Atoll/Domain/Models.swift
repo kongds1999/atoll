@@ -36,19 +36,65 @@ enum TaskStatus: String, Codable, CaseIterable, Sendable, Identifiable {
     static let boardOrder: [TaskStatus] = [.queued, .inProgress, .forReview, .done, .canceled]
 }
 
-enum SessionSource: String, Codable, CaseIterable, Sendable {
+enum SessionSource: String, Codable, CaseIterable, Sendable, Identifiable {
     case grokBuild = "grok-build"
     case cursor
     case claude
+    case codex
+    case gemini
+    case copilot
+    case windsurf
     case custom
+
+    var id: String { rawValue }
 
     var title: String {
         switch self {
         case .grokBuild: "Grok Build"
         case .cursor: "Cursor"
         case .claude: "Claude"
+        case .codex: "Codex"
+        case .gemini: "Gemini"
+        case .copilot: "Copilot"
+        case .windsurf: "Windsurf"
         case .custom: "自定义"
         }
+    }
+
+    static func parse(_ raw: String?) -> SessionSource {
+        let key = (raw ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "_", with: "-")
+        if let exact = SessionSource(rawValue: key) {
+            return exact
+        }
+        switch key {
+        case "grok", "grokbuild", "grok-build-cli":
+            return .grokBuild
+        case "claude-code", "claudecode", "anthropic":
+            return .claude
+        case "openai", "openai-codex", "chatgpt", "codex-cli":
+            return .codex
+        case "gemini-cli", "google", "google-gemini":
+            return .gemini
+        case "github", "github-copilot", "copilot-cli":
+            return .copilot
+        case "codeium", "devin":
+            return .windsurf
+        default:
+            return .custom
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = SessionSource.parse(raw)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -83,7 +129,7 @@ struct BoardTask: Codable, Hashable, Sendable, Identifiable {
 }
 
 struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
-    var id: Int64
+    var id: UUID
     var taskID: UUID
     var taskNumber: Int
     var kind: String
@@ -91,6 +137,38 @@ struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
     var toStatus: TaskStatus?
     var message: String
     var createdAt: Date
+
+    var shouldAnnounce: Bool {
+        kind == "created" || (kind == "status" && toStatus == .done)
+    }
+
+    static func created(for task: BoardTask) -> StatusEvent {
+        StatusEvent(
+            id: UUID(),
+            taskID: task.id,
+            taskNumber: task.number,
+            kind: "created",
+            fromStatus: nil,
+            toStatus: task.status,
+            message: "\(task.displayNumber) 已创建",
+            createdAt: Date()
+        )
+    }
+
+    static func statusChange(for task: BoardTask, from previous: TaskStatus) -> StatusEvent {
+        StatusEvent(
+            id: UUID(),
+            taskID: task.id,
+            taskNumber: task.number,
+            kind: "status",
+            fromStatus: previous,
+            toStatus: task.status,
+            message: task.status == .done
+                ? "\(task.displayNumber) 已完成"
+                : "\(task.displayNumber) \(previous.title) → \(task.status.title)",
+            createdAt: Date()
+        )
+    }
 }
 
 struct TaskDraft: Codable, Sendable {

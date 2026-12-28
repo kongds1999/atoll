@@ -13,7 +13,7 @@ Agent / CLI / inbox
         │
         ├── Board window
         ├── Notch island
-        └── Status notifications
+        └── Create / complete notifications
 ```
 
 ## Layers
@@ -34,7 +34,8 @@ A task stores:
 
 - session id
 - title
-- source (`grok-build`, `cursor`, `claude`, `custom`)
+- source (`grok-build`, `cursor`, `claude`, `codex`, `gemini`, `copilot`, `windsurf`, `custom`)
+- unknown sources fall back to `custom` and the generic icon
 - URL
 - session status
 - last activity

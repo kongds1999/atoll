@@ -118,8 +118,6 @@ final class LocalAPIServer: @unchecked Sendable {
         case ("POST", "/v1/tasks"):
             let draft = try decoder.decode(TaskDraft.self, from: body)
             return try jsonObject(store.create(draft), encoder: encoder)
-        case ("GET", "/v1/events/recent"):
-            return try jsonObject(store.events, encoder: encoder)
         default:
             break
         }

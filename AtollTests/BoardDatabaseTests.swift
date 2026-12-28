@@ -46,8 +46,35 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(event?.kind, "status")
         XCTAssertEqual(event?.fromStatus, TaskStatus.queued)
         XCTAssertEqual(event?.toStatus, TaskStatus.inProgress)
+        XCTAssertEqual(event?.shouldAnnounce, false)
+
+        let (done, doneEvent) = try database.update(id: task.id, patch: TaskPatch(status: .done))
+        XCTAssertEqual(done.status, TaskStatus.done)
+        XCTAssertEqual(doneEvent?.shouldAnnounce, true)
+        XCTAssertEqual(doneEvent?.message, "\(task.displayNumber) 已完成")
 
         let fetched = try database.task(number: task.number)
         XCTAssertEqual(fetched.session?.url, "https://cursor.com/agents/bc-test-session")
+    }
+
+    func testNotesAndUnknownAgentFallback() throws {
+        let session = AgentSession(
+            id: "codex-1",
+            title: "Codex 会话",
+            source: .codex,
+            url: nil,
+            status: "running",
+            lastActivityAt: Date()
+        )
+        let task = try database.create(TaskDraft(title: "接 Codex", detail: "先记下验收点", session: session))
+        XCTAssertEqual(task.detail, "先记下验收点")
+        XCTAssertEqual(task.session?.source, .codex)
+
+        let (updated, _) = try database.update(id: task.id, patch: TaskPatch(detail: "补了一条备注"))
+        XCTAssertEqual(updated.detail, "补了一条备注")
+
+        XCTAssertEqual(SessionSource.parse("openai-codex"), .codex)
+        XCTAssertEqual(SessionSource.parse("claude-code"), .claude)
+        XCTAssertEqual(SessionSource.parse("some-new-agent"), .custom)
     }
 }

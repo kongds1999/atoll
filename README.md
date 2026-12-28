@@ -1,6 +1,6 @@
 # Atoll
 
-本地 Mac 上的 agent 任务看板。应用常驻本机，任务存在 SQLite 里，Grok Build / Cursor / Claude 等会话通过本地接口或 `atoll` 命令更新状态。
+本地 Mac 上的 agent 任务看板。应用常驻本机，任务存在 SQLite 里，Grok Build / Codex / Claude / Cursor 等会话通过本地接口或 `atoll` 命令更新状态。未知来源会显示通用 fallback icon。
 
 看板列：
 
@@ -10,7 +10,9 @@
 - Done
 - Canceled
 
-每个任务有稳定编号（`#001`），并绑定对应 agent 会话。刘海区域有 Dynamic Island：平时收起，悬停展开；状态变化时岛会展开提示，同时发系统通知。
+没有任务的列会收成顶部的紧凑标题，点击后再展开。
+
+每个任务有稳定编号（`#001`），并绑定对应 agent 会话，卡片上显示该产品的 App icon。详情里保留备注编辑区。刘海区域有 Dynamic Island：平时收起，悬停展开完整任务列表；创建或完成任务时岛会展开提示，同时发系统通知。
 
 ## 为什么是这套技术
 

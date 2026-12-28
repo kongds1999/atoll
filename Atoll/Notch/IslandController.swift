@@ -47,6 +47,11 @@ final class IslandController {
         self.panel = panel
         self.hosting = hosting
         installMonitors()
+        _ = store.addListener { [weak self] _ in
+            Task { @MainActor in
+                self?.refresh()
+            }
+        }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -88,7 +93,13 @@ final class IslandController {
 
     private func reposition() {
         metrics = NotchMetrics.current()
-        let frame = metrics.panelFrame(expanded: mode == .expanded, alerting: mode == .alerting)
+        let groupCount = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }.count
+        let frame = metrics.panelFrame(
+            expanded: mode == .expanded,
+            alerting: mode == .alerting,
+            taskCount: store.tasks.count,
+            groupCount: groupCount
+        )
         panel?.setFrame(frame, display: true, animate: false)
         hosting?.interactiveRect = interactiveRect()
     }

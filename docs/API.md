@@ -22,6 +22,7 @@ Create body:
 {
   "title": "做任务看板",
   "progress": "正在接本地接口",
+  "detail": "备注，可随时改",
   "status": "queued",
   "session": {
     "id": "bc-xxxx",
@@ -33,7 +34,10 @@ Create body:
 }
 ```
 
+`source` 可用：`grok-build`、`cursor`、`claude`、`codex`、`gemini`、`copilot`、`windsurf`、`custom`。未知值会落到 `custom`，界面显示通用 fallback icon。
+
+`PATCH /v1/tasks/:number` 可以只改 `detail` 备注。
+
 ## Events
 
-- `GET /v1/events/recent`
-- `GET /v1/events` Server-Sent Events
+- `GET /v1/events` Server-Sent Events。只推送当前变化，不保存历史记录。

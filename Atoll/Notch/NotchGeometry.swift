@@ -37,10 +37,19 @@ struct NotchMetrics: Equatable {
         )
     }
 
-    func panelFrame(expanded: Bool, alerting: Bool) -> CGRect {
+    func expandedSize(taskCount: Int, groupCount: Int) -> CGSize {
+        let width = min(max(screenFrame.width * 0.48, 560), screenFrame.width - 32)
+        let rows = CGFloat(max(taskCount, 1))
+        let groups = CGFloat(max(groupCount, 1))
+        let content = 58 + 42 + groups * 24 + rows * 28 + 56
+        let height = min(max(content, 280), screenFrame.height - 28)
+        return CGSize(width: width, height: height)
+    }
+
+    func panelFrame(expanded: Bool, alerting: Bool, taskCount: Int = 0, groupCount: Int = 0) -> CGRect {
         let size: CGSize
         if expanded {
-            size = CGSize(width: 420, height: 268)
+            size = expandedSize(taskCount: taskCount, groupCount: groupCount)
         } else if alerting {
             size = CGSize(width: max(collapsedSize.width, 320), height: collapsedSize.height + 36)
         } else {

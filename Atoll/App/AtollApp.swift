@@ -104,7 +104,7 @@ final class AppRuntime {
 
         _ = store.addListener { [weak self] event in
             Task { @MainActor in
-                guard let self, let event, event.kind == "status" else { return }
+                guard let self, let event, event.shouldAnnounce else { return }
                 let task = self.store.tasks.first { $0.id == event.taskID }
                 self.notifier.announce(event, task: task)
                 self.island?.presentStatusChange()
@@ -164,7 +164,7 @@ private struct SettingsView: View {
         Form {
             LabeledContent("本地接口", value: "http://127.0.0.1:\(AppPaths.apiPort)")
             LabeledContent("数据目录", value: (try? AppPaths.supportDirectory.path) ?? "")
-            Text("Agent 通过 atoll CLI 或本地接口更新任务。状态变化会同时出现在刘海岛和系统通知里。")
+            Text("Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会提醒一次。")
                 .foregroundStyle(.secondary)
         }
         .padding(20)

@@ -74,7 +74,7 @@ struct IslandView: View {
     private var expandedBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                ForEach([TaskStatus.inProgress, .forReview, .queued], id: \.self) { status in
+                ForEach(TaskStatus.boardOrder, id: \.self) { status in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(store.count(in: status))")
                             .font(.system(size: 16, weight: .semibold, design: .rounded))
@@ -89,40 +89,60 @@ struct IslandView: View {
 
             Divider().overlay(Color.white.opacity(0.08))
 
-            let visible = store.tasks
-                .filter { $0.status == .inProgress || $0.status == .forReview }
-                .sorted { $0.updatedAt > $1.updatedAt }
-                .prefix(4)
-
-            if visible.isEmpty {
-                Text("现在没有进行中的任务")
+            if store.tasks.isEmpty {
+                Text("还没有任务")
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.55))
                     .padding(.vertical, 8)
             } else {
-                ForEach(Array(visible)) { task in
-                    Button {
-                        onSelect(task)
-                    } label: {
-                        HStack(spacing: 8) {
-                            StatusDot(status: task.status)
-                            Text(task.displayNumber)
-                                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.white.opacity(0.55))
-                                .monospacedDigit()
-                            Text(task.title)
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Spacer()
-                            if let session = task.session {
-                                Text(session.source.title)
-                                    .font(.system(size: 10, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.45))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(TaskStatus.boardOrder) { status in
+                            let items = store.tasks(in: status)
+                            if !items.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        StatusDot(status: status)
+                                        Text(status.title)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.7))
+                                        Text("\(items.count)")
+                                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                                            .foregroundStyle(.white.opacity(0.4))
+                                            .monospacedDigit()
+                                    }
+                                    ForEach(items) { task in
+                                        Button {
+                                            onSelect(task)
+                                        } label: {
+                                            HStack(spacing: 8) {
+                                                if let session = task.session {
+                                                    AgentIconView(source: session.source, size: 16)
+                                                } else {
+                                                    Color.clear.frame(width: 16, height: 16)
+                                                }
+                                                Text(task.displayNumber)
+                                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                                    .foregroundStyle(.white.opacity(0.55))
+                                                    .monospacedDigit()
+                                                Text(task.title)
+                                                    .font(.system(size: 12, weight: .medium))
+                                                    .foregroundStyle(.white)
+                                                    .lineLimit(1)
+                                                Spacer()
+                                                if let session = task.session {
+                                                    Text(session.source.title)
+                                                        .font(.system(size: 10, weight: .medium))
+                                                        .foregroundStyle(.white.opacity(0.45))
+                                                }
+                                            }
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
                             }
                         }
                     }
-                    .buttonStyle(.plain)
                 }
             }
 
@@ -149,7 +169,7 @@ struct IslandView: View {
     }
 
     private var summary: String {
-        "\(store.activeCount) 活跃 · \(store.count(in: .queued)) 排队"
+        "\(store.tasks.count) 个任务 · \(store.activeCount) 活跃"
     }
 
     @ViewBuilder

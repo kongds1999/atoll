@@ -4,6 +4,7 @@ import SwiftUI
 struct TaskDetailView: View {
     @Bindable var store: BoardStore
     @State private var progress = ""
+    @State private var detail = ""
     @State private var sessionID = ""
     @State private var sessionTitle = ""
     @State private var sessionURL = ""
@@ -35,10 +36,17 @@ struct TaskDetailView: View {
                             .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
-                    if !task.detail.isEmpty {
-                        Text(task.detail)
-                            .font(.system(size: 13))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("备注")
+                            .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
+                        TextEditor(text: $detail)
+                            .font(.system(size: 13))
+                            .scrollContentBackground(.hidden)
+                            .frame(minHeight: 96)
+                            .padding(8)
+                            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Button("保存备注") { saveDetail(task) }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -52,6 +60,13 @@ struct TaskDetailView: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
+                        if task.status == .forReview {
+                            HStack {
+                                Button("批准") { _ = try? store.move(id: task.id, to: .done) }
+                                    .buttonStyle(.borderedProminent)
+                                Button("退回") { _ = try? store.move(id: task.id, to: .inProgress) }
+                            }
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -88,8 +103,11 @@ struct TaskDetailView: View {
 
             if let session = task.session {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(session.title)
-                        .font(.system(size: 13, weight: .medium))
+                    HStack(spacing: 8) {
+                        AgentIconView(source: session.source, size: 18)
+                        Text(session.title)
+                            .font(.system(size: 13, weight: .medium))
+                    }
                     Text("\(session.source.title) · \(session.id)")
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.secondary)
@@ -112,10 +130,14 @@ struct TaskDetailView: View {
                 }
             }
 
-            Picker("来源", selection: $source) {
-                ForEach(SessionSource.allCases, id: \.self) { item in
-                    Text(item.title).tag(item)
+            HStack(spacing: 8) {
+                AgentIconView(source: source, size: 16)
+                Picker("来源", selection: $source) {
+                    ForEach(SessionSource.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
                 }
+                .labelsHidden()
             }
             TextField("会话 ID", text: $sessionID)
             TextField("会话标题", text: $sessionTitle)
@@ -136,6 +158,7 @@ struct TaskDetailView: View {
 
     private func sync(_ task: BoardTask) {
         progress = task.progress
+        detail = task.detail
         sessionID = task.session?.id ?? ""
         sessionTitle = task.session?.title ?? ""
         sessionURL = task.session?.url ?? ""
@@ -144,6 +167,10 @@ struct TaskDetailView: View {
 
     private func saveProgress(_ task: BoardTask) {
         _ = try? store.update(id: task.id, patch: TaskPatch(progress: progress))
+    }
+
+    private func saveDetail(_ task: BoardTask) {
+        _ = try? store.update(id: task.id, patch: TaskPatch(detail: detail))
     }
 
     private func bind(_ task: BoardTask) {

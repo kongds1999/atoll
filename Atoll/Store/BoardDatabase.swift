@@ -1,7 +1,7 @@
 import Foundation
 
 final class BoardDatabase: @unchecked Sendable {
-    static let schemaVersion = 1
+    static let schemaVersion = 2
 
     private let db: SQLiteDatabase
     private let queue = DispatchQueue(label: "app.atoll.board.db")
@@ -59,24 +59,6 @@ final class BoardDatabase: @unchecked Sendable {
         }
     }
 
-    func recentEvents(limit: Int = 40) throws -> [StatusEvent] {
-        try queue.sync {
-            let statement = try db.prepare("""
-                SELECT e.id, e.task_id, t.number, e.kind, e.from_status, e.to_status, e.message, e.created_at
-                FROM events e
-                JOIN tasks t ON t.id = e.task_id
-                ORDER BY e.id DESC
-                LIMIT ?;
-                """)
-            statement.bind(1, limit)
-            var events: [StatusEvent] = []
-            while try statement.step() {
-                events.append(readEvent(statement))
-            }
-            return events
-        }
-    }
-
     @discardableResult
     func create(_ draft: TaskDraft) throws -> BoardTask {
         let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,13 +79,6 @@ final class BoardDatabase: @unchecked Sendable {
                     updatedAt: now
                 )
                 try insert(task)
-                try insertEvent(
-                    taskID: task.id,
-                    kind: "created",
-                    from: nil,
-                    to: task.status,
-                    message: "\(task.displayNumber) 已创建"
-                )
                 return task
             }
         }
@@ -133,12 +108,7 @@ final class BoardDatabase: @unchecked Sendable {
 
                 var event: StatusEvent?
                 if previous != task.status {
-                    let message = "\(task.displayNumber) \(previous.title) → \(task.status.title)"
-                    try insertEvent(taskID: task.id, kind: "status", from: previous, to: task.status, message: message)
-                    event = try latestEvent(for: task.id)
-                } else if patch.session != nil || patch.clearSession == true {
-                    try insertEvent(taskID: task.id, kind: "session", from: task.status, to: task.status, message: "\(task.displayNumber) 已更新会话绑定")
-                    event = try latestEvent(for: task.id)
+                    event = StatusEvent.statusChange(for: task, from: previous)
                 }
                 return (task, event)
             }
@@ -153,9 +123,6 @@ final class BoardDatabase: @unchecked Sendable {
         try queue.sync {
             try db.transaction {
                 let task = try fetchTask(id: id)
-                let events = try db.prepare("DELETE FROM events WHERE task_id = ?;")
-                events.bind(1, task.id.uuidString)
-                try events.step()
                 let statement = try db.prepare("DELETE FROM tasks WHERE id = ?;")
                 statement.bind(1, task.id.uuidString)
                 try statement.step()
@@ -186,26 +153,18 @@ final class BoardDatabase: @unchecked Sendable {
                     created_at REAL NOT NULL,
                     updated_at REAL NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS events (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    task_id TEXT NOT NULL,
-                    kind TEXT NOT NULL,
-                    from_status TEXT,
-                    to_status TEXT,
-                    message TEXT NOT NULL,
-                    created_at REAL NOT NULL,
-                    FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
-                );
                 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
                 CREATE INDEX IF NOT EXISTS idx_tasks_session ON tasks(session_id);
-                CREATE INDEX IF NOT EXISTS idx_events_task ON events(task_id);
                 """)
             let version = try meta("schema_version").flatMap(Int.init) ?? 0
             if version < 1 {
-                try setMeta("schema_version", String(Self.schemaVersion))
                 if try meta("next_number") == nil {
                     try setMeta("next_number", "1")
                 }
+            }
+            if version < 2 {
+                try db.execute("DROP TABLE IF EXISTS events;")
+                try setMeta("schema_version", String(Self.schemaVersion))
             }
         }
     }
@@ -294,34 +253,6 @@ final class BoardDatabase: @unchecked Sendable {
         return try readTask(statement)
     }
 
-    private func insertEvent(taskID: UUID, kind: String, from: TaskStatus?, to: TaskStatus?, message: String) throws {
-        let statement = try db.prepare("""
-            INSERT INTO events (task_id, kind, from_status, to_status, message, created_at)
-            VALUES (?, ?, ?, ?, ?, ?);
-            """)
-        statement.bind(1, taskID.uuidString)
-        statement.bind(2, kind)
-        statement.bind(3, from?.rawValue)
-        statement.bind(4, to?.rawValue)
-        statement.bind(5, message)
-        statement.bind(6, Date())
-        try statement.step()
-    }
-
-    private func latestEvent(for taskID: UUID) throws -> StatusEvent? {
-        let statement = try db.prepare("""
-            SELECT e.id, e.task_id, t.number, e.kind, e.from_status, e.to_status, e.message, e.created_at
-            FROM events e
-            JOIN tasks t ON t.id = e.task_id
-            WHERE e.task_id = ?
-            ORDER BY e.id DESC
-            LIMIT 1;
-            """)
-        statement.bind(1, taskID.uuidString)
-        guard try statement.step() else { return nil }
-        return readEvent(statement)
-    }
-
     private func readTask(_ statement: SQLiteStatement) throws -> BoardTask {
         guard let idText = statement.string(0), let id = UUID(uuidString: idText) else {
             throw BoardError.database("任务 ID 损坏")
@@ -331,7 +262,7 @@ final class BoardDatabase: @unchecked Sendable {
         }
         var session: AgentSession?
         if let sessionID = statement.string(6), !sessionID.isEmpty {
-            let source = SessionSource(rawValue: statement.string(8) ?? "") ?? .custom
+            let source = SessionSource.parse(statement.string(8))
             session = AgentSession(
                 id: sessionID,
                 title: statement.string(7) ?? sessionID,
@@ -351,19 +282,6 @@ final class BoardDatabase: @unchecked Sendable {
             session: session,
             createdAt: statement.date(12) ?? Date(),
             updatedAt: statement.date(13) ?? Date()
-        )
-    }
-
-    private func readEvent(_ statement: SQLiteStatement) -> StatusEvent {
-        StatusEvent(
-            id: statement.int64(0),
-            taskID: UUID(uuidString: statement.string(1) ?? "") ?? UUID(),
-            taskNumber: statement.int(2),
-            kind: statement.string(3) ?? "",
-            fromStatus: statement.string(4).flatMap(TaskStatus.init(rawValue:)),
-            toStatus: statement.string(5).flatMap(TaskStatus.init(rawValue:)),
-            message: statement.string(6) ?? "",
-            createdAt: statement.date(7) ?? Date()
         )
     }
 }

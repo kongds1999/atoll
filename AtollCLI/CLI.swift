@@ -63,13 +63,14 @@ struct AtollCLI {
 
     atoll health
     atoll list
-    atoll create --title "标题" [--progress "一句话进度"] [--status queued] [--session bc-…] [--session-title 名称] [--source grok-build] [--url https://…]
+    atoll create --title "标题" [--progress "一句话进度"] [--detail "备注"] [--status queued] [--session bc-…] [--session-title 名称] [--source grok-build] [--url https://…]
     atoll show 12
     atoll move 12 --to in_progress
-    atoll update 12 --progress "正在改接口"
+    atoll update 12 --progress "正在改接口" --detail "备注"
     atoll bind 12 --session bc-… --session-title "会话名" --source grok-build
 
     状态：queued | in_progress | for_review | done | canceled
+    来源：grok-build | cursor | claude | codex | gemini | copilot | windsurf | custom
     应用需先在本机打开。令牌位于 ~/Library/Application Support/Atoll/api-token
     """
 
