@@ -14,6 +14,7 @@ final class IslandController {
     private var alertWork: DispatchWorkItem?
     private var animator: IslandFrameAnimator?
     private var targetFrame: CGRect = .zero
+    private var resumeExpandedAfterAlert = false
     private let onOpenBoard: () -> Void
     private let onSelect: (BoardTask) -> Void
 
@@ -82,10 +83,15 @@ final class IslandController {
     func presentStatusChange() {
         alertWork?.cancel()
         collapseWork?.cancel()
+        // Shrinking an expanded board can leave a stationary pointer outside the
+        // smaller alert. Remember the hover so the board can reopen afterward.
+        resumeExpandedAfterAlert = presentation.mode == .expanded || pointerIsOverIsland()
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            self.setMode(self.pointerIsOverIsland() ? .expanded : .collapsed)
+            let stayOpen = self.resumeExpandedAfterAlert || self.pointerIsOverIsland()
+            self.resumeExpandedAfterAlert = false
+            self.setMode(stayOpen ? .expanded : .collapsed)
         }
         alertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: work)
