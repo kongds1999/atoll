@@ -98,7 +98,6 @@ struct BoardView: View {
                         CompactColumnStack(statuses: group.statuses) { status in
                             expandedEmptyColumns.insert(status)
                         }
-                        .fixedSize(horizontal: true, vertical: false)
                         .layoutPriority(1)
                     } else if let status = group.statuses.first {
                         ColumnView(
@@ -137,24 +136,8 @@ struct BoardView: View {
         store.selectedTaskID = store.tasks.first?.id
     }
 
-    private func isCollapsed(_ status: TaskStatus) -> Bool {
-        store.count(in: status) == 0 && !expandedEmptyColumns.contains(status)
-    }
-
     private func columnGroups() -> [BoardColumnGroup] {
-        var groups: [BoardColumnGroup] = []
-        var collapsedEmpty: [TaskStatus] = []
-        for status in TaskStatus.boardOrder {
-            if isCollapsed(status) {
-                collapsedEmpty.append(status)
-            } else {
-                groups.append(BoardColumnGroup(statuses: [status], collapsed: false))
-            }
-        }
-        if !collapsedEmpty.isEmpty {
-            groups.append(BoardColumnGroup(statuses: collapsedEmpty, collapsed: true))
-        }
-        return groups
+        BoardColumns.groups(count: store.count(in:), expandedEmpty: expandedEmptyColumns)
     }
 
     private func filtered(_ tasks: [BoardTask]) -> [BoardTask] {
@@ -167,15 +150,6 @@ struct BoardView: View {
                 || (task.session?.title.localizedCaseInsensitiveContains(needle) ?? false)
                 || task.detail.localizedCaseInsensitiveContains(needle)
         }
-    }
-}
-
-private struct BoardColumnGroup: Identifiable {
-    var statuses: [TaskStatus]
-    var collapsed: Bool
-
-    var id: String {
-        statuses.map(\.rawValue).joined(separator: "-")
     }
 }
 
@@ -194,7 +168,6 @@ private struct CompactColumnStack: View {
                         Text(status.title)
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
                         Spacer(minLength: 8)
                         Text("0")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
@@ -203,7 +176,7 @@ private struct CompactColumnStack: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
-                    .frame(minWidth: 136, alignment: .leading)
+                    .frame(width: 148, alignment: .leading)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -211,7 +184,7 @@ private struct CompactColumnStack: View {
                 .help("展开 \(status.title)")
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .frame(width: 148, alignment: .top)
     }
 }
 

@@ -191,16 +191,7 @@ struct IslandView: View {
     }
 
     private var islandColumns: (open: [TaskStatus], empty: [TaskStatus]) {
-        var open: [TaskStatus] = []
-        var empty: [TaskStatus] = []
-        for status in TaskStatus.boardOrder {
-            if store.count(in: status) == 0 {
-                empty.append(status)
-            } else {
-                open.append(status)
-            }
-        }
-        return (open, empty)
+        BoardColumns.islandSplit(count: store.count(in:))
     }
 
     private var highlightedTask: BoardTask? {
@@ -299,12 +290,11 @@ private struct IslandEmptyColumnStack: View {
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 7)
-                .frame(minWidth: 118, alignment: .leading)
+                .frame(width: 124, alignment: .leading)
                 .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
-            Spacer(minLength: 0)
         }
-        .fixedSize(horizontal: true, vertical: false)
+        .frame(width: 124, alignment: .top)
     }
 }
 

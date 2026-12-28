@@ -11,6 +11,7 @@
 		26502CDD1F969B7C27EE4281 /* NotchGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */; };
 		281B76FF0EC37C19B9A64F28 /* AtollApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78BE2C810274A401A578AE9B /* AtollApp.swift */; };
 		288B8097B3D8E1ED60CC98DF /* LocalAPIServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0743ABC843CEC912E37329AA /* LocalAPIServer.swift */; };
+		2BF6A0C907E4022A6999C0B0 /* BoardColumns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 054CC9F13C7AD849E730AA2D /* BoardColumns.swift */; };
 		3BD27B09C858D4F18807F966 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA954917272480D18014447C /* Theme.swift */; };
 		3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8258DA7B1533C9ED191DFE36 /* BoardView.swift */; };
 		484ABE08C59E3045F439CF47 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */; };
@@ -27,6 +28,7 @@
 		E8E816C38F35E4716BA855B7 /* IslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E4BDA55BECAED9621FF2E0 /* IslandController.swift */; };
 		EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BBD05F572EAC0B40452D35E /* BoardStore.swift */; };
 		EFAB505C7D77E7BCD0CC7868 /* AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */; };
+		FED0C06644B04D0C60D05C4F /* BoardColumnsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF750942BF598670DC048AF /* BoardColumnsTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -41,9 +43,11 @@
 
 /* Begin PBXFileReference section */
 		03E4BDA55BECAED9621FF2E0 /* IslandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandController.swift; sourceTree = "<group>"; };
+		054CC9F13C7AD849E730AA2D /* BoardColumns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardColumns.swift; sourceTree = "<group>"; };
 		0743ABC843CEC912E37329AA /* LocalAPIServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAPIServer.swift; sourceTree = "<group>"; };
 		0BBD05F572EAC0B40452D35E /* BoardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardStore.swift; sourceTree = "<group>"; };
 		1A359F33125257CFB8C331E6 /* AtollTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AtollTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		1EF750942BF598670DC048AF /* BoardColumnsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardColumnsTests.swift; sourceTree = "<group>"; };
 		2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		477712E14178FACC6ABC397A /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
 		6DE45848CF2BF297C7A43842 /* AgentIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIcons.swift; sourceTree = "<group>"; };
@@ -108,6 +112,7 @@
 		5F7D7D32A6B0016039624F77 /* Domain */ = {
 			isa = PBXGroup;
 			children = (
+				054CC9F13C7AD849E730AA2D /* BoardColumns.swift */,
 				E1B920BA09AE2DAF6C824F79 /* Models.swift */,
 			);
 			path = Domain;
@@ -178,6 +183,7 @@
 		E1827A41591EAB91EB5EFA46 /* AtollTests */ = {
 			isa = PBXGroup;
 			children = (
+				1EF750942BF598670DC048AF /* BoardColumnsTests.swift */,
 				D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */,
 			);
 			path = AtollTests;
@@ -287,6 +293,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FED0C06644B04D0C60D05C4F /* BoardColumnsTests.swift in Sources */,
 				4CA05A2A35ACFB7BAADF9F71 /* BoardDatabaseTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -299,6 +306,7 @@
 				C0ABD7D29FFF9DA3005C9C5A /* AppPaths.swift in Sources */,
 				EFAB505C7D77E7BCD0CC7868 /* AppearanceStore.swift in Sources */,
 				281B76FF0EC37C19B9A64F28 /* AtollApp.swift in Sources */,
+				2BF6A0C907E4022A6999C0B0 /* BoardColumns.swift in Sources */,
 				E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */,
 				EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */,
 				3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */,
