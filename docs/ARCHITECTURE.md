@@ -13,7 +13,7 @@ Agent / CLI / inbox
         │
         ├── Board window
         ├── Notch island
-        └── Create / complete island alerts (title clipped to 12 characters)
+        └── Create / review / complete island alerts (title clipped to 12 characters)
 ```
 
 ## Layers
@@ -22,7 +22,7 @@ Agent / CLI / inbox
 - `Store`: SQLite schema, migrations, monotonic numbering.
 - `Server`: loopback HTTP + SSE. Token required except `/v1/health`.
 - `Notch`: screen geometry, a spring-driven island panel, and a non-activating `NSPanel`.
-- `UI`: board, detail overlay, island. The expanded island is a compact board with the same columns, cards, and empty-column stack. It shows three cards per column, scrolls the rest, and stays above the Dock. Detail uses the same material language as the board. Appearance can follow the system or lock to light or dark for the whole window. The notch island stays a dark HUD. Create and complete announce only on the island.
+- `UI`: board, detail overlay, island. The expanded island is a compact board with the same columns, cards, and empty-column stack. It shows three cards per column, scrolls the rest, and stays above the Dock. Detail uses the same material language as the board. Appearance can follow the system or lock to light or dark for the whole window. The notch island stays a dark HUD. Create, For Review, and complete announce only on the island. For Review cards do not show approve or return buttons.
 
 ## Numbering
 
