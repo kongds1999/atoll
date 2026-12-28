@@ -223,7 +223,7 @@ private struct SettingsView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: 520)
     }
 }
 
