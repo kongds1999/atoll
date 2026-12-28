@@ -129,7 +129,7 @@ enum BoardMCP {
                 "session_url": ["type": "string"],
                 "session_status": ["type": "string"]
             ], required: ["title"]),
-            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略的会话字段会保留原值。", [
+            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略或传 null 的会话字段会保留原值。", [
                 "number": ["type": "integer"],
                 "title": ["type": "string"],
                 "progress": ["type": "string"],
@@ -233,7 +233,7 @@ enum BoardMCP {
     private static let sessionKeys = ["session_id", "session_title", "session_source", "session_url", "session_status"]
 
     private static func sessionValue(_ arguments: [String: Any], existing: AgentSession? = nil, required: Bool = false) throws -> AgentSession? {
-        let hasSessionFields = sessionKeys.contains { arguments[$0] != nil }
+        let hasSessionFields = sessionKeys.contains { provided(arguments[$0]) != nil }
         guard hasSessionFields else {
             if required {
                 throw MCPFailure(code: -32602, message: "缺少 session_id")
@@ -241,7 +241,7 @@ enum BoardMCP {
             return nil
         }
 
-        let providedID = (arguments["session_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let providedID = (provided(arguments["session_id"]) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
         let id: String
         if let providedID, !providedID.isEmpty {
             id = providedID
@@ -253,14 +253,14 @@ enum BoardMCP {
 
         let base = existing?.id == id ? existing : nil
         let source: SessionSource
-        if arguments["session_source"] != nil {
-            source = SessionSource.parse(arguments["session_source"] as? String)
+        if let raw = provided(arguments["session_source"]) {
+            source = SessionSource.parse(raw as? String)
         } else {
             source = base?.source ?? .custom
         }
 
         let title: String
-        if let raw = arguments["session_title"] as? String {
+        if let raw = provided(arguments["session_title"]) as? String {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             title = trimmed.isEmpty ? id : raw
         } else {
@@ -268,9 +268,9 @@ enum BoardMCP {
         }
 
         let url: String?
-        if arguments["session_url"] != nil {
-            let raw = arguments["session_url"] as? String
-            url = (raw?.isEmpty ?? true) ? nil : raw
+        if let raw = provided(arguments["session_url"]) {
+            let text = raw as? String
+            url = (text?.isEmpty ?? true) ? nil : text
         } else if let base {
             url = base.url
         } else if source == .grokBuild, id.hasPrefix("bc-") {
@@ -280,8 +280,8 @@ enum BoardMCP {
         }
 
         let status: String?
-        if arguments["session_status"] != nil {
-            status = arguments["session_status"] as? String
+        if let raw = provided(arguments["session_status"]) {
+            status = raw as? String
         } else {
             status = base?.status
         }
@@ -294,6 +294,11 @@ enum BoardMCP {
             status: status,
             lastActivityAt: Date()
         )
+    }
+
+    private static func provided(_ raw: Any?) -> Any? {
+        guard let raw, !(raw is NSNull) else { return nil }
+        return raw
     }
 
     private static func stringValue(_ raw: Any?, name: String) throws -> String {

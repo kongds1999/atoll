@@ -46,6 +46,6 @@ Atoll 作为 MCP 服务器，给任意支持 MCP 的本机 agent 接入任务看
 
 状态值：`queued`、`in_progress`、`for_review`、`done`、`canceled`。
 
-会话字段：`session_id`、`session_title`、`session_source`、`session_url`、`session_status`。`session_source` 可用 `grok-build`、`cursor`、`claude`、`codex`、`gemini`、`copilot`、`windsurf`、`custom`。`update_task` 和 `bind_session` 省略的会话字段会保留原值。
+会话字段：`session_id`、`session_title`、`session_source`、`session_url`、`session_status`。`session_source` 可用 `grok-build`、`cursor`、`claude`、`codex`、`gemini`、`copilot`、`windsurf`、`custom`。`update_task` 和 `bind_session` 省略或传 `null` 的会话字段会保留原值。
 
 工具执行失败时返回普通结果，并设置 `isError: true`。找不到工具这类协议问题仍返回 JSON-RPC 错误。

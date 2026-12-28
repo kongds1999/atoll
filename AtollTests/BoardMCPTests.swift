@@ -86,6 +86,20 @@ final class BoardMCPTests: XCTestCase {
         XCTAssertEqual(renamedSession["title"] as? String, "新标题")
         XCTAssertEqual(renamedSession["source"] as? String, "cursor")
         XCTAssertEqual(renamedSession["status"] as? String, "idle")
+
+        let ignoredNulls = try XCTUnwrap(try tool("update_task", [
+            "number": 1,
+            "session_id": "bc-keep",
+            "session_title": NSNull(),
+            "session_source": NSNull(),
+            "session_url": NSNull(),
+            "session_status": NSNull()
+        ]) as? [String: Any])
+        let kept = try XCTUnwrap(ignoredNulls["session"] as? [String: Any])
+        XCTAssertEqual(kept["title"] as? String, "新标题")
+        XCTAssertEqual(kept["source"] as? String, "cursor")
+        XCTAssertEqual(kept["url"] as? String, "https://cursor.com/agents/bc-keep")
+        XCTAssertEqual(kept["status"] as? String, "idle")
     }
 
     func testMissingTaskIsToolError() throws {
