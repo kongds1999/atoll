@@ -81,13 +81,11 @@ final class IslandController {
 
     func presentStatusChange() {
         alertWork?.cancel()
-        if presentation.mode == .expanded {
-            return
-        }
+        collapseWork?.cancel()
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            self.setMode(.collapsed)
+            self.setMode(self.pointerIsOverIsland() ? .expanded : .collapsed)
         }
         alertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: work)
@@ -159,13 +157,23 @@ final class IslandController {
         }
     }
 
-    private func handlePointer() {
-        guard panel != nil else { return }
+    private func pointerIsOverIsland() -> Bool {
+        guard panel != nil else { return false }
         let location = NSEvent.mouseLocation
         let live = panel?.frame ?? targetFrame
         let hoverRect = live.union(targetFrame).insetBy(dx: -10, dy: -8)
-        if hoverRect.contains(location) {
+        return hoverRect.contains(location)
+    }
+
+    private func handlePointer() {
+        guard panel != nil else { return }
+        if pointerIsOverIsland() {
             collapseWork?.cancel()
+            // Keep the create/complete banner up even if the pointer is already
+            // over the island. Hover can still open the board after the alert.
+            if presentation.mode == .alerting {
+                return
+            }
             alertWork?.cancel()
             if presentation.mode != .expanded {
                 setMode(.expanded)
