@@ -64,7 +64,7 @@ struct NotchMetrics: Equatable {
                 emptyColumns: emptyColumns
             )
         } else if alerting {
-            size = CGSize(width: max(collapsedSize.width, 372), height: collapsedSize.height + 64)
+            size = CGSize(width: max(collapsedSize.width, 372), height: collapsedSize.height + 82)
         } else {
             size = collapsedSize
         }
