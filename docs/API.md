@@ -38,6 +38,8 @@ Create body:
 
 `PATCH /v1/tasks/:number` 可以只改 `detail` 备注。
 
+Inbox 目录接受同样的任务草稿 JSON，或带 `number` + `patch` 的更新信封。
+
 ## Events
 
 - `GET /v1/events` Server-Sent Events。只推送当前变化，不保存历史记录。

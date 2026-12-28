@@ -113,6 +113,38 @@ final class BoardDatabaseTests: XCTestCase {
         )
     }
 
+    func testInboxAcceptsBareDraftAndPatchEnvelope() throws {
+        let draftJSON = """
+        {"title":"inbox 投递","progress":"从 JSON 创建","session":{"id":"bc-inbox","title":"Inbox","source":"grok-build"}}
+        """.data(using: .utf8)!
+        guard case .create(let draft) = try InboxParser.payload(from: draftJSON) else {
+            return XCTFail("bare draft should create a task")
+        }
+        XCTAssertEqual(draft.title, "inbox 投递")
+        XCTAssertEqual(draft.session?.id, "bc-inbox")
+
+        let envelopeJSON = """
+        {"draft":{"title":"信封创建","status":"queued"}}
+        """.data(using: .utf8)!
+        guard case .create(let enveloped) = try InboxParser.payload(from: envelopeJSON) else {
+            return XCTFail("draft envelope should create a task")
+        }
+        XCTAssertEqual(enveloped.title, "信封创建")
+
+        let patchJSON = """
+        {"number":12,"patch":{"status":"for_review","progress":"等待审阅"}}
+        """.data(using: .utf8)!
+        guard case .update(let number, let patch) = try InboxParser.payload(from: patchJSON) else {
+            return XCTFail("numbered envelope should update a task")
+        }
+        XCTAssertEqual(number, 12)
+        XCTAssertEqual(patch.status, .forReview)
+        XCTAssertEqual(patch.progress, "等待审阅")
+
+        let partial = #"{"title":"#.data(using: .utf8)!
+        XCTAssertThrowsError(try InboxParser.payload(from: partial))
+    }
+
     func testAnnouncementTitleIsClipped() {
         XCTAssertEqual(BoardTask.clippedAnnouncementTitle("短标题"), "短标题")
         let long = String(repeating: "题", count: BoardTask.announcementTitleLimit + 6)
