@@ -50,19 +50,22 @@ struct BoardView: View {
                 .disabled(store.tasks.isEmpty)
             }
         }
+        .searchable(text: $query, prompt: "搜索编号、标题或会话")
         .sheet(isPresented: $showingComposer) {
             ComposerView(store: store, isPresented: $showingComposer)
         }
-        .searchable(text: $query, prompt: "搜索编号、标题或会话")
         .onAppear {
             AppRuntime.applyOverlayScrollers()
+            AppRuntime.placeDetailToggleTrailing()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 AppRuntime.applyOverlayScrollers()
+                AppRuntime.placeDetailToggleTrailing()
             }
         }
         .onChange(of: store.selectedTaskID) { _, _ in
             DispatchQueue.main.async {
                 AppRuntime.applyOverlayScrollers()
+                AppRuntime.placeDetailToggleTrailing()
             }
         }
     }

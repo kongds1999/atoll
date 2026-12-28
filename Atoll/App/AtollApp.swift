@@ -62,6 +62,7 @@ final class AppRuntime {
     private var server: LocalAPIServer?
     private var inbox: InboxWatcher?
     private var island: IslandController?
+    private var toolbarObserver: NSObjectProtocol?
     private var started = false
 
     private init() {
@@ -77,6 +78,15 @@ final class AppRuntime {
         guard !started else { return }
         started = true
         notifier.prepare()
+        toolbarObserver = NotificationCenter.default.addObserver(
+            forName: NSToolbar.willAddItemNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            DispatchQueue.main.async {
+                Self.placeDetailToggleTrailing()
+            }
+        }
 
         do {
             let token = try AppPaths.loadOrCreateToken()
@@ -139,6 +149,23 @@ final class AppRuntime {
         if let window = NSApp.windows.first(where: { $0.title == "Atoll" }) {
             window.setFrame(frame, display: true)
         }
+        placeDetailToggleTrailing()
+    }
+
+    static func placeDetailToggleTrailing() {
+        guard let window = NSApp.windows.first(where: { $0.title == "Atoll" }),
+              let toolbar = window.toolbar else { return }
+        var ids = toolbar.itemIdentifiers
+        let searchID = NSToolbarItem.Identifier("com.apple.SwiftUI.search")
+        guard let searchIndex = ids.firstIndex(of: searchID) else { return }
+        let customIDs = ids.filter { id in
+            !id.rawValue.hasPrefix("NSToolbar") && !id.rawValue.hasPrefix("com.apple.SwiftUI")
+        }
+        guard let toggleID = customIDs.last, ids.last != toggleID else { return }
+        ids.removeAll { $0 == toggleID }
+        let insertAt = min((ids.firstIndex(of: searchID) ?? searchIndex) + 1, ids.count)
+        ids.insert(toggleID, at: insertAt)
+        toolbar.itemIdentifiers = ids
     }
 
     static func applyOverlayScrollers() {
