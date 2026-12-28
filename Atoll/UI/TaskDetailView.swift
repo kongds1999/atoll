@@ -118,6 +118,16 @@ struct TaskDetailView: View {
             .atollOverlayScrollers()
             .onAppear { sync(task) }
             .onChange(of: task.id) { _, _ in sync(task) }
+            .onChange(of: task.detail) { oldValue, newValue in
+                if detail == oldValue {
+                    detail = newValue
+                }
+            }
+            .onChange(of: task.progress) { oldValue, newValue in
+                if progress == oldValue {
+                    progress = newValue
+                }
+            }
         }
     }
 
