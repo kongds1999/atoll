@@ -8,12 +8,11 @@ struct TaskDetailPanel: View {
         TaskDetailView(store: store)
             .frame(width: 336)
             .frame(maxHeight: .infinity)
-            .background(OverlaySurface())
+            .background(DetailSurface())
             .clipShape(RoundedRectangle(cornerRadius: AtollTheme.islandRadius, style: .continuous))
-            .shadow(color: .black.opacity(0.22), radius: 18, y: 8)
+            .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
             .padding(.trailing, 10)
             .padding(.vertical, 10)
-            .environment(\.colorScheme, .dark)
     }
 }
 
@@ -37,16 +36,16 @@ struct TaskDetailView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(AtollTheme.color(for: task.status).opacity(0.22), in: Capsule())
+                            .background(AtollTheme.color(for: task.status).opacity(0.18), in: Capsule())
                             .foregroundStyle(AtollTheme.color(for: task.status))
                         Button {
                             store.selectedTaskID = nil
                         } label: {
                             Image(systemName: "xmark")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(.secondary)
                                 .frame(width: 22, height: 22)
-                                .background(Color.white.opacity(0.1), in: Circle())
+                                .background(Color.primary.opacity(0.06), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .help("关闭详情")
@@ -54,27 +53,28 @@ struct TaskDetailView: View {
 
                     Text(task.title)
                         .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
 
                     if !task.progress.isEmpty {
                         Text(task.progress)
                             .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.82))
+                            .foregroundStyle(.secondary)
                             .padding(12)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
                         sectionLabel("备注")
                         TextEditor(text: $detail)
                             .font(.system(size: 13))
-                            .foregroundStyle(.white)
                             .scrollContentBackground(.hidden)
                             .frame(minHeight: 96)
                             .padding(8)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        OverlayCapsuleButton(title: "保存备注") { saveDetail(task) }
+                            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Button("保存备注") { saveDetail(task) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -86,31 +86,36 @@ struct TaskDetailView: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
-                        .tint(.white)
                         if task.status == .forReview {
                             HStack(spacing: 8) {
-                                OverlayCapsuleButton(title: "批准", prominent: true) {
+                                Button("批准") {
                                     _ = try? store.move(id: task.id, to: .done)
                                 }
-                                OverlayCapsuleButton(title: "退回") {
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                Button("退回") {
                                     _ = try? store.move(id: task.id, to: .inProgress)
                                 }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
                             }
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {
                         sectionLabel("进度")
-                        overlayField("一句话说明当前进度", text: $progress)
+                        detailField("一句话说明当前进度", text: $progress)
                             .onSubmit { saveProgress(task) }
-                        OverlayCapsuleButton(title: "保存进度") { saveProgress(task) }
+                        Button("保存进度") { saveProgress(task) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                     }
 
                     sessionSection(task)
 
                     Text("更新于 \(task.updatedAt.formatted(date: .abbreviated, time: .shortened))")
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .foregroundStyle(.tertiary)
                 }
                 .padding(18)
             }
@@ -142,27 +147,31 @@ struct TaskDetailView: View {
                         AgentIconView(source: session.source, size: 18)
                         Text(session.title)
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                     }
                     Text("\(session.source.title) · \(session.id)")
                         .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.white.opacity(0.55))
+                        .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                     if let status = session.status {
                         Text("会话状态 \(status)")
                             .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.55))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 8) {
                     if let url = session.url, let parsed = URL(string: url) {
-                        OverlayCapsuleButton(title: "打开会话") {
+                        Button("打开会话") {
                             NSWorkspace.shared.open(parsed)
                         }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
-                    OverlayCapsuleButton(title: "取消绑定") {
+                    Button("取消绑定") {
                         _ = try? store.update(id: task.id, patch: TaskPatch(clearSession: true))
                     }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
             }
 
@@ -174,33 +183,32 @@ struct TaskDetailView: View {
                     }
                 }
                 .labelsHidden()
-                .tint(.white)
             }
-            overlayField("会话 ID", text: $sessionID)
-            overlayField("会话标题", text: $sessionTitle)
-            overlayField("会话链接", text: $sessionURL)
-            OverlayCapsuleButton(title: task.session == nil ? "绑定会话" : "更新绑定", prominent: true) {
+            detailField("会话 ID", text: $sessionID)
+            detailField("会话标题", text: $sessionTitle)
+            detailField("会话链接", text: $sessionURL)
+            Button(task.session == nil ? "绑定会话" : "更新绑定") {
                 bind(task)
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
             .disabled(sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
         }
     }
 
     private func sectionLabel(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.55))
+            .foregroundStyle(.secondary)
     }
 
-    private func overlayField(_ placeholder: String, text: Binding<String>) -> some View {
+    private func detailField(_ placeholder: String, text: Binding<String>) -> some View {
         TextField(placeholder, text: text)
             .textFieldStyle(.plain)
             .font(.system(size: 13))
-            .foregroundStyle(.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func statusBinding(_ task: BoardTask) -> Binding<TaskStatus> {

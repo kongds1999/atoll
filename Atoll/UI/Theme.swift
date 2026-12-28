@@ -50,21 +50,16 @@ struct OverlaySurface: View {
     }
 }
 
-struct OverlayCapsuleButton: View {
-    var title: String
-    var prominent: Bool = false
-    var action: () -> Void
+struct DetailSurface: View {
+    var cornerRadius: CGFloat = AtollTheme.islandRadius
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(prominent ? 0.2 : 0.12), in: Capsule())
-        }
-        .buttonStyle(.plain)
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(.regularMaterial)
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            }
     }
 }
 

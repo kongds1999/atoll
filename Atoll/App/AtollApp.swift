@@ -25,7 +25,7 @@ struct AtollApp: App {
         }
 
         Settings {
-            SettingsView()
+            SettingsView(appearance: AppearanceStore.shared)
         }
     }
 }
@@ -33,6 +33,7 @@ struct AtollApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppearanceStore.shared.apply()
         AppRuntime.shared.start()
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -207,11 +208,18 @@ private struct MenuBarContent: View {
 }
 
 private struct SettingsView: View {
+    @Bindable var appearance: AppearanceStore
+
     var body: some View {
         Form {
+            Picker("外观", selection: $appearance.mode) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            }
             LabeledContent("本地接口", value: "http://127.0.0.1:\(AppPaths.apiPort)")
             LabeledContent("数据目录", value: (try? AppPaths.supportDirectory.path) ?? "")
-            Text("Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会带上标题提醒一次，标题最长 12 个字。")
+            Text("外观会同时作用到看板和右侧详情。刘海岛保持深色浮层。Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会带上标题提醒一次，标题最长 12 个字。")
                 .foregroundStyle(.secondary)
         }
         .padding(20)

@@ -27,6 +27,7 @@
 		E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C625AE991A36E53ABF996E57 /* BoardDatabase.swift */; };
 		E8E816C38F35E4716BA855B7 /* IslandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E4BDA55BECAED9621FF2E0 /* IslandController.swift */; };
 		EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BBD05F572EAC0B40452D35E /* BoardStore.swift */; };
+		EFAB505C7D77E7BCD0CC7868 /* AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +60,7 @@
 		C825BCE57810B19DD13E8737 /* IslandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandView.swift; sourceTree = "<group>"; };
 		D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDatabaseTests.swift; sourceTree = "<group>"; };
 		D6ED82172FDB66EDDBCA18CC /* SQLite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLite.swift; sourceTree = "<group>"; };
+		DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceStore.swift; sourceTree = "<group>"; };
 		E1B920BA09AE2DAF6C824F79 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		EA0C9D4F524C19F3C32E9AA2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		EA954917272480D18014447C /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -133,6 +135,7 @@
 			isa = PBXGroup;
 			children = (
 				6DE45848CF2BF297C7A43842 /* AgentIcons.swift */,
+				DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */,
 				477712E14178FACC6ABC397A /* AppPaths.swift */,
 				9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */,
 				25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */,
@@ -297,6 +300,7 @@
 			files = (
 				73CB18FF500C0C4568B3C2EC /* AgentIcons.swift in Sources */,
 				C0ABD7D29FFF9DA3005C9C5A /* AppPaths.swift in Sources */,
+				EFAB505C7D77E7BCD0CC7868 /* AppearanceStore.swift in Sources */,
 				281B76FF0EC37C19B9A64F28 /* AtollApp.swift in Sources */,
 				E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */,
 				EDD8D99070E982CF9C6D1BD5 /* BoardStore.swift in Sources */,
