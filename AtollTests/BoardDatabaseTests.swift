@@ -79,6 +79,40 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(SessionSource.parse("some-new-agent"), .custom)
     }
 
+    func testCollapsedAlertDoesNotExpandFromBoardBounds() {
+        XCTAssertFalse(
+            IslandAlertRestore.shouldExpand(
+                wasExpanded: false,
+                pointerOverLiveIsland: false,
+                pointerOverRestoreRect: true
+            )
+        )
+        XCTAssertTrue(
+            IslandAlertRestore.shouldExpand(
+                wasExpanded: false,
+                pointerOverLiveIsland: true,
+                pointerOverRestoreRect: false
+            )
+        )
+    }
+
+    func testExpandedAlertRestoresFromCapturedBoardBounds() {
+        XCTAssertTrue(
+            IslandAlertRestore.shouldExpand(
+                wasExpanded: true,
+                pointerOverLiveIsland: false,
+                pointerOverRestoreRect: true
+            )
+        )
+        XCTAssertFalse(
+            IslandAlertRestore.shouldExpand(
+                wasExpanded: true,
+                pointerOverLiveIsland: false,
+                pointerOverRestoreRect: false
+            )
+        )
+    }
+
     func testAnnouncementTitleIsClipped() {
         XCTAssertEqual(BoardTask.clippedAnnouncementTitle("短标题"), "短标题")
         let long = String(repeating: "题", count: BoardTask.announcementTitleLimit + 6)
