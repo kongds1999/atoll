@@ -13,7 +13,7 @@ Agent / CLI / inbox
         │
         ├── Board window
         ├── Notch island
-        └── Create / complete notifications (title clipped to 24 characters)
+        └── Create / complete notifications (title clipped to 12 characters)
 ```
 
 ## Layers

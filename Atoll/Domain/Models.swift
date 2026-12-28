@@ -128,7 +128,7 @@ struct BoardTask: Codable, Hashable, Sendable, Identifiable {
     }
 
     /// Popup copy keeps titles short enough for the island and system banners.
-    static let announcementTitleLimit = 24
+    static let announcementTitleLimit = 12
 
     var announcementTitle: String {
         Self.clippedAnnouncementTitle(title)

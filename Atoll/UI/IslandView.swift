@@ -129,11 +129,13 @@ struct IslandView: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
-                if let task = highlightedTask, !task.progress.isEmpty {
-                    Text(task.progress)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.78))
-                        .lineLimit(1)
+                if let task = highlightedTask {
+                    if !task.progress.isEmpty {
+                        Text(task.progress)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .lineLimit(1)
+                    }
                     HStack(spacing: 6) {
                         StatusDot(status: task.status)
                         Text(task.status.title)
