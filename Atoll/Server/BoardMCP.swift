@@ -46,7 +46,14 @@ enum BoardMCP {
         case "tools/call":
             let name = params["name"] as? String ?? ""
             let arguments = params["arguments"] as? [String: Any] ?? [:]
-            return try call(name: name, arguments: arguments, store: store)
+            guard tools.contains(where: { $0["name"] as? String == name }) else {
+                throw MCPFailure(code: -32602, message: "未知工具 \(name)")
+            }
+            do {
+                return try call(name: name, arguments: arguments, store: store)
+            } catch {
+                return errorResult(error)
+            }
         default:
             throw MCPFailure(code: -32601, message: "Method not found: \(method)")
         }
@@ -78,7 +85,7 @@ enum BoardMCP {
                 detail: arguments["detail"] as? String,
                 progress: arguments["progress"] as? String,
                 status: try optionalStatus(arguments["status"]),
-                session: try sessionValue(arguments),
+                session: try sessionValue(arguments, existing: task.session),
                 clearSession: arguments["clear_session"] as? Bool
             )
             return textResult(try store.update(id: task.id, patch: patch))
@@ -90,7 +97,7 @@ enum BoardMCP {
             return textResult(try store.move(id: task.id, to: status))
         case "bind_session":
             let task = try store.task(number: try intValue(arguments["number"], name: "number"))
-            guard let session = try sessionValue(arguments, required: true) else {
+            guard let session = try sessionValue(arguments, existing: task.session, required: true) else {
                 throw MCPFailure(code: -32602, message: "bind_session 需要 session_id")
             }
             return textResult(try store.update(id: task.id, patch: TaskPatch(session: session)))
@@ -122,7 +129,7 @@ enum BoardMCP {
                 "session_url": ["type": "string"],
                 "session_status": ["type": "string"]
             ], required: ["title"]),
-            tool("update_task", "更新任务的标题、进度、备注、状态或会话。", [
+            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略的会话字段会保留原值。", [
                 "number": ["type": "integer"],
                 "title": ["type": "string"],
                 "progress": ["type": "string"],
@@ -192,6 +199,19 @@ enum BoardMCP {
         ]
     }
 
+    private static func errorResult(_ error: Error) -> [String: Any] {
+        let message: String
+        if let failure = error as? MCPFailure {
+            message = failure.message
+        } else {
+            message = error.localizedDescription
+        }
+        return [
+            "content": [["type": "text", "text": message]],
+            "isError": true
+        ]
+    }
+
     private static func jsonReady(_ value: Any) -> Any {
         if let task = value as? BoardTask {
             return (try? JSONSerialization.jsonObject(with: JSONEncoder.atoll.encode(task))) ?? [:]
@@ -210,24 +230,68 @@ enum BoardMCP {
         return status
     }
 
-    private static func sessionValue(_ arguments: [String: Any], required: Bool = false) throws -> AgentSession? {
-        guard let id = arguments["session_id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    private static let sessionKeys = ["session_id", "session_title", "session_source", "session_url", "session_status"]
+
+    private static func sessionValue(_ arguments: [String: Any], existing: AgentSession? = nil, required: Bool = false) throws -> AgentSession? {
+        let hasSessionFields = sessionKeys.contains { arguments[$0] != nil }
+        guard hasSessionFields else {
             if required {
                 throw MCPFailure(code: -32602, message: "缺少 session_id")
             }
             return nil
         }
-        let source = SessionSource.parse(arguments["session_source"] as? String)
-        var url = arguments["session_url"] as? String
-        if url == nil, source == .grokBuild, id.hasPrefix("bc-") {
-            url = "https://cursor.com/agents/\(id)"
+
+        let providedID = (arguments["session_id"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let id: String
+        if let providedID, !providedID.isEmpty {
+            id = providedID
+        } else if let existing {
+            id = existing.id
+        } else {
+            throw MCPFailure(code: -32602, message: "缺少 session_id")
         }
+
+        let base = existing?.id == id ? existing : nil
+        let source: SessionSource
+        if arguments["session_source"] != nil {
+            source = SessionSource.parse(arguments["session_source"] as? String)
+        } else {
+            source = base?.source ?? .custom
+        }
+
+        let title: String
+        if let raw = arguments["session_title"] as? String {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            title = trimmed.isEmpty ? id : raw
+        } else {
+            title = base?.title ?? id
+        }
+
+        let url: String?
+        if arguments["session_url"] != nil {
+            let raw = arguments["session_url"] as? String
+            url = (raw?.isEmpty ?? true) ? nil : raw
+        } else if let base {
+            url = base.url
+        } else if source == .grokBuild, id.hasPrefix("bc-") {
+            url = "https://cursor.com/agents/\(id)"
+        } else {
+            url = nil
+        }
+
+        let status: String?
+        if arguments["session_status"] != nil {
+            status = arguments["session_status"] as? String
+        } else {
+            status = base?.status
+        }
+
         return AgentSession(
             id: id,
-            title: (arguments["session_title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? id,
+            title: title,
             source: source,
             url: url,
-            status: arguments["session_status"] as? String,
+            status: status,
             lastActivityAt: Date()
         )
     }

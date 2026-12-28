@@ -9,15 +9,14 @@ enum MCPStdio {
             if chunk.isEmpty { break }
             buffer.append(chunk)
             while let message = nextMessage(from: &buffer) {
-                if let response = try forward(message) {
-                    FileHandle.standardOutput.write(response)
-                    FileHandle.standardOutput.write(Data("\n".utf8))
+                if let response = try forward(message.body) {
+                    write(response, framed: message.framed)
                 }
             }
         }
     }
 
-    private static func nextMessage(from buffer: inout Data) -> Data? {
+    private static func nextMessage(from buffer: inout Data) -> (body: Data, framed: Bool)? {
         if let headerEnd = buffer.range(of: Data("\r\n\r\n".utf8)),
            let header = String(data: buffer.subdata(in: buffer.startIndex..<headerEnd.lowerBound), encoding: .utf8),
            header.lowercased().contains("content-length:") {
@@ -26,7 +25,7 @@ enum MCPStdio {
             guard buffer.count >= bodyStart + length else { return nil }
             let body = buffer.subdata(in: bodyStart..<(bodyStart + length))
             buffer.removeSubrange(buffer.startIndex..<(bodyStart + length))
-            return body
+            return (body, true)
         }
 
         guard let newline = buffer.firstIndex(of: 0x0A) else { return nil }
@@ -35,7 +34,18 @@ enum MCPStdio {
         if line.last == 0x0D { line.removeLast() }
         let trimmed = String(data: line, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if trimmed.isEmpty { return nextMessage(from: &buffer) }
-        return Data(trimmed.utf8)
+        return (Data(trimmed.utf8), false)
+    }
+
+    private static func write(_ response: Data, framed: Bool) {
+        if framed {
+            var packet = Data("Content-Length: \(response.count)\r\n\r\n".utf8)
+            packet.append(response)
+            FileHandle.standardOutput.write(packet)
+            return
+        }
+        FileHandle.standardOutput.write(response)
+        FileHandle.standardOutput.write(Data("\n".utf8))
     }
 
     private static func contentLength(in header: String) -> Int {
@@ -49,7 +59,8 @@ enum MCPStdio {
 
     private static func forward(_ message: Data) throws -> Data? {
         let object = (try? JSONSerialization.jsonObject(with: message)) as? [String: Any]
-        let isNotification = object?["id"] == nil || object?["id"] is NSNull
+        let parsed = object != nil
+        let isNotification = parsed && (object?["id"] == nil || object?["id"] is NSNull)
         do {
             let (status, data) = try post(message)
             if isNotification || status == 202 || data.isEmpty {
@@ -62,7 +73,7 @@ enum MCPStdio {
             let payload: [String: Any] = [
                 "jsonrpc": "2.0",
                 "id": id,
-                "error": ["code": -32000, "message": error.localizedDescription]
+                "error": ["code": parsed ? -32000 : -32700, "message": parsed ? error.localizedDescription : "Parse error"]
             ]
             return try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         }

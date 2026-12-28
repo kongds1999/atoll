@@ -55,6 +55,62 @@ final class BoardMCPTests: XCTestCase {
         XCTAssertEqual(store.tasks.first?.status, .inProgress)
     }
 
+    func testPartialSessionUpdateKeepsExistingMetadata() throws {
+        _ = try tool("create_task", [
+            "title": "保留会话",
+            "session_id": "bc-keep",
+            "session_title": "原标题",
+            "session_source": "cursor",
+            "session_url": "https://cursor.com/agents/bc-keep",
+            "session_status": "running"
+        ])
+
+        let updated = try XCTUnwrap(try tool("update_task", [
+            "number": 1,
+            "session_id": "bc-keep",
+            "session_status": "idle"
+        ]) as? [String: Any])
+        let session = try XCTUnwrap(updated["session"] as? [String: Any])
+        XCTAssertEqual(session["id"] as? String, "bc-keep")
+        XCTAssertEqual(session["title"] as? String, "原标题")
+        XCTAssertEqual(session["source"] as? String, "cursor")
+        XCTAssertEqual(session["url"] as? String, "https://cursor.com/agents/bc-keep")
+        XCTAssertEqual(session["status"] as? String, "idle")
+
+        let renamed = try XCTUnwrap(try tool("update_task", [
+            "number": 1,
+            "session_title": "新标题"
+        ]) as? [String: Any])
+        let renamedSession = try XCTUnwrap(renamed["session"] as? [String: Any])
+        XCTAssertEqual(renamedSession["id"] as? String, "bc-keep")
+        XCTAssertEqual(renamedSession["title"] as? String, "新标题")
+        XCTAssertEqual(renamedSession["source"] as? String, "cursor")
+        XCTAssertEqual(renamedSession["status"] as? String, "idle")
+    }
+
+    func testMissingTaskIsToolError() throws {
+        let response = try call([
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": ["name": "get_task", "arguments": ["number": 99]]
+        ])
+        XCTAssertNil(response["error"])
+        let result = try XCTUnwrap(response["result"] as? [String: Any])
+        XCTAssertEqual(result["isError"] as? Bool, true)
+        let text = ((result["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        XCTAssertTrue(text.contains("找不到这个任务"))
+    }
+
+    func testParseErrorKeepsProtocolReply() throws {
+        let handled = BoardMCP.handle(Data("not-json".utf8), store: store)
+        XCTAssertEqual(handled.status, 200)
+        let data = try XCTUnwrap(handled.data)
+        let response = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let error = try XCTUnwrap(response["error"] as? [String: Any])
+        XCTAssertEqual(error["code"] as? Int, -32700)
+    }
+
     private func tool(_ name: String, _ arguments: [String: Any]) throws -> Any {
         let response = try call([
             "jsonrpc": "2.0",
