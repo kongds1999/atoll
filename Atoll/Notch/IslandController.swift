@@ -14,7 +14,6 @@ final class IslandController {
     private var alertWork: DispatchWorkItem?
     private var animator: IslandFrameAnimator?
     private var targetFrame: CGRect = .zero
-    private var resumeExpandedAfterAlert = false
     private let onOpenBoard: () -> Void
     private let onSelect: (BoardTask) -> Void
 
@@ -83,15 +82,13 @@ final class IslandController {
     func presentStatusChange() {
         alertWork?.cancel()
         collapseWork?.cancel()
-        // Shrinking an expanded board can leave a stationary pointer outside the
-        // smaller alert. Remember the hover so the board can reopen afterward.
-        resumeExpandedAfterAlert = presentation.mode == .expanded || pointerIsOverIsland()
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            let stayOpen = self.resumeExpandedAfterAlert || self.pointerIsOverIsland()
-            self.resumeExpandedAfterAlert = false
-            self.setMode(stayOpen ? .expanded : .collapsed)
+            // The alert shrinks the island, so a stationary pointer can sit on
+            // the lower board. Reopen only while the pointer is still inside
+            // the expanded island, including after a later overlapping alert.
+            self.setMode(self.pointerIsOverExpandedIsland() ? .expanded : .collapsed)
         }
         alertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: work)
@@ -169,6 +166,25 @@ final class IslandController {
         let live = panel?.frame ?? targetFrame
         let hoverRect = live.union(targetFrame).insetBy(dx: -10, dy: -8)
         return hoverRect.contains(location)
+    }
+
+    private func pointerIsOverExpandedIsland() -> Bool {
+        guard panel != nil else { return false }
+        return expandedHoverRect().contains(NSEvent.mouseLocation)
+    }
+
+    private func expandedHoverRect() -> CGRect {
+        let openColumns = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }
+        let emptyColumns = TaskStatus.boardOrder.count - openColumns.count
+        let tallestColumn = openColumns.map { store.count(in: $0) }.max() ?? 0
+        let frame = presentation.metrics.panelFrame(
+            expanded: true,
+            alerting: false,
+            tallestColumn: tallestColumn,
+            openColumns: openColumns.count,
+            emptyColumns: emptyColumns
+        )
+        return frame.insetBy(dx: -10, dy: -8)
     }
 
     private func handlePointer() {
