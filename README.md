@@ -25,18 +25,17 @@
 
 ## 运行
 
-需要 macOS 15+，本机开发用 Xcode 26/27。
-
-```bash
-xcodegen generate
-xcodebuild -scheme Atoll -configuration Debug -destination 'platform=macOS' build
-open "$(xcodebuild -scheme Atoll -configuration Debug -showBuildSettings | awk -F' = ' '/TARGET_BUILD_DIR/ {print $2; exit}')/Atoll.app"
-```
-
-或直接：
+需要 macOS 15+，本机开发用 Xcode 26/27。仓库里已经带了 `Atoll.xcodeproj`，没有 `xcodegen` 也可以直接编。
 
 ```bash
 ./Scripts/run.sh
+```
+
+如果改了 `project.yml`，再装 `xcodegen` 后重新生成工程：
+
+```bash
+brew install xcodegen
+xcodegen generate
 ```
 
 应用打开后，本地接口在 `http://127.0.0.1:47821`。
