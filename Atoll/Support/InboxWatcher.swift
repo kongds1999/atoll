@@ -9,6 +9,7 @@ final class InboxWatcher: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.atoll.board.inbox")
     private var processing: [URL: InboxFileStamp] = [:]
     private var firstSeen: [URL: Date] = [:]
+    private var lastStamp: [URL: InboxFileStamp] = [:]
     private var drainScheduled = false
     private let settleTimeout: TimeInterval = 8
 
@@ -57,14 +58,29 @@ final class InboxWatcher: @unchecked Sendable {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let present = Set(files)
         firstSeen = firstSeen.filter { present.contains($0.key) }
-        var needsRetry = false
-        for file in files where file.pathExtension.lowercased() == "json" {
-            if process(file) == .retry {
-                needsRetry = true
+        lastStamp = lastStamp.filter { present.contains($0.key) }
+        // Apply inbox files in write order, and finish one file before the
+        // next, so a late retry cannot overwrite a newer patch.
+        let jsonFiles = files
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .sorted { lhs, rhs in
+                let left = InboxFileStamp.read(lhs)?.modified ?? 0
+                let right = InboxFileStamp.read(rhs)?.modified ?? 0
+                if left != right { return left < right }
+                return lhs.lastPathComponent < rhs.lastPathComponent
             }
-        }
-        if needsRetry {
+        if !processing.isEmpty {
             scheduleDrain(after: 0.2)
+            return
+        }
+        for file in jsonFiles {
+            switch process(file) {
+            case .retry, .skipped:
+                scheduleDrain(after: 0.2)
+                return
+            case .done:
+                if !processing.isEmpty { return }
+            }
         }
     }
 
@@ -80,6 +96,7 @@ final class InboxWatcher: @unchecked Sendable {
             return waitOrArchive(file)
         }
         firstSeen.removeValue(forKey: file)
+        lastStamp.removeValue(forKey: file)
         processing[file] = stamp
         Task { @MainActor in
             do {
@@ -95,8 +112,10 @@ final class InboxWatcher: @unchecked Sendable {
                 }
             } catch {
                 self.queue.async {
-                    if self.isRecentlyModified(file, within: 2), InboxFileStamp.read(file) == stamp {
+                    let current = InboxFileStamp.read(file)
+                    if current != stamp || self.isRecentlyModified(file, within: self.settleTimeout) {
                         self.processing.removeValue(forKey: file)
+                        self.noteChange(file)
                         self.scheduleDrain(after: 0.25)
                         return
                     }
@@ -109,15 +128,27 @@ final class InboxWatcher: @unchecked Sendable {
     }
 
     private func waitOrArchive(_ file: URL) -> ProcessResult {
+        noteChange(file)
         let seen = firstSeen[file] ?? Date()
         firstSeen[file] = seen
         if Date().timeIntervalSince(seen) >= settleTimeout {
             NSLog("Atoll inbox ignored abandoned file \(file.lastPathComponent)")
             archiveFailed(file)
             firstSeen.removeValue(forKey: file)
+            lastStamp.removeValue(forKey: file)
             return .done
         }
         return .retry
+    }
+
+    private func noteChange(_ file: URL) {
+        guard let stamp = InboxFileStamp.read(file) else { return }
+        if lastStamp[file] != stamp {
+            lastStamp[file] = stamp
+            firstSeen[file] = Date()
+        } else if firstSeen[file] == nil {
+            firstSeen[file] = Date()
+        }
     }
 
     private func finish(_ file: URL, stamp: InboxFileStamp, applied: Bool) {
