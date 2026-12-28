@@ -13,7 +13,6 @@
 		288B8097B3D8E1ED60CC98DF /* LocalAPIServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0743ABC843CEC912E37329AA /* LocalAPIServer.swift */; };
 		3BD27B09C858D4F18807F966 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA954917272480D18014447C /* Theme.swift */; };
 		3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8258DA7B1533C9ED191DFE36 /* BoardView.swift */; };
-		460A80369F46C2F7CD66610B /* StatusNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */; };
 		484ABE08C59E3045F439CF47 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */; };
 		4CA05A2A35ACFB7BAADF9F71 /* BoardDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */; };
 		6AC3523148EF1B63AD2C49A4 /* IslandView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C825BCE57810B19DD13E8737 /* IslandView.swift */; };
@@ -45,7 +44,6 @@
 		0743ABC843CEC912E37329AA /* LocalAPIServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAPIServer.swift; sourceTree = "<group>"; };
 		0BBD05F572EAC0B40452D35E /* BoardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardStore.swift; sourceTree = "<group>"; };
 		1A359F33125257CFB8C331E6 /* AtollTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AtollTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusNotifier.swift; sourceTree = "<group>"; };
 		2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		477712E14178FACC6ABC397A /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
 		6DE45848CF2BF297C7A43842 /* AgentIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIcons.swift; sourceTree = "<group>"; };
@@ -138,7 +136,6 @@
 				DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */,
 				477712E14178FACC6ABC397A /* AppPaths.swift */,
 				9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */,
-				25AA6E1F853BA7577DAAC342 /* StatusNotifier.swift */,
 			);
 			path = Support;
 			sourceTree = "<group>";
@@ -313,7 +310,6 @@
 				E8616D882F61F8231CD74A79 /* Models.swift in Sources */,
 				26502CDD1F969B7C27EE4281 /* NotchGeometry.swift in Sources */,
 				075B07B9E909E67352F2C405 /* SQLite.swift in Sources */,
-				460A80369F46C2F7CD66610B /* StatusNotifier.swift in Sources */,
 				484ABE08C59E3045F439CF47 /* TaskDetailView.swift in Sources */,
 				3BD27B09C858D4F18807F966 /* Theme.swift in Sources */,
 			);

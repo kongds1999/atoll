@@ -59,7 +59,6 @@ final class AppRuntime {
     static let shared = AppRuntime()
 
     let store: BoardStore
-    private let notifier = StatusNotifier()
     private var server: LocalAPIServer?
     private var inbox: InboxWatcher?
     private var island: IslandController?
@@ -78,7 +77,6 @@ final class AppRuntime {
     func start() {
         guard !started else { return }
         started = true
-        notifier.prepare()
         toolbarObserver = NotificationCenter.default.addObserver(
             forName: NSToolbar.willAddItemNotification,
             object: nil,
@@ -117,8 +115,6 @@ final class AppRuntime {
         _ = store.addListener { [weak self] event in
             Task { @MainActor in
                 guard let self, let event, event.shouldAnnounce else { return }
-                let task = self.store.tasks.first { $0.id == event.taskID }
-                self.notifier.announce(event, task: task)
                 self.island?.presentStatusChange()
             }
         }
@@ -219,7 +215,7 @@ private struct SettingsView: View {
             }
             LabeledContent("本地接口", value: "http://127.0.0.1:\(AppPaths.apiPort)")
             LabeledContent("数据目录", value: (try? AppPaths.supportDirectory.path) ?? "")
-            Text("外观会同时作用到看板和右侧详情。刘海岛保持深色浮层。Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会带上标题提醒一次，标题最长 12 个字。")
+            Text("外观会同时作用到看板和右侧详情。刘海岛保持深色浮层。Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛会带上标题提醒一次，标题最长 12 个字。")
                 .foregroundStyle(.secondary)
         }
         .padding(20)

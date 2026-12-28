@@ -32,8 +32,6 @@
 	<false/>
 	<key>NSSupportsSuddenTermination</key>
 	<false/>
-	<key>NSUserNotificationAlertStyle</key>
-	<string>banner</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
