@@ -154,7 +154,7 @@ struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
     var createdAt: Date
 
     var shouldAnnounce: Bool {
-        kind == "created" || (kind == "status" && toStatus == .done)
+        kind == "created" || (kind == "status" && (toStatus == .done || toStatus == .forReview))
     }
 
     func announcementHeadline(for task: BoardTask?) -> String {
@@ -185,9 +185,13 @@ struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
             kind: "status",
             fromStatus: previous,
             toStatus: task.status,
-            message: task.status == .done
-                ? "\(task.displayNumber) 已完成"
-                : "\(task.displayNumber) \(previous.title) → \(task.status.title)",
+            message: {
+                switch task.status {
+                case .done: "\(task.displayNumber) 已完成"
+                case .forReview: "\(task.displayNumber) 待审阅"
+                default: "\(task.displayNumber) \(previous.title) → \(task.status.title)"
+                }
+            }(),
             createdAt: Date()
         )
     }

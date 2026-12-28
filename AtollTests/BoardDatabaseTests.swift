@@ -48,6 +48,12 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(event?.toStatus, TaskStatus.inProgress)
         XCTAssertEqual(event?.shouldAnnounce, false)
 
+        let (review, reviewEvent) = try database.update(id: task.id, patch: TaskPatch(status: .forReview))
+        XCTAssertEqual(review.status, TaskStatus.forReview)
+        XCTAssertEqual(reviewEvent?.shouldAnnounce, true)
+        XCTAssertEqual(reviewEvent?.message, "\(task.displayNumber) 待审阅")
+        XCTAssertEqual(reviewEvent?.announcementHeadline(for: review), "\(task.displayNumber) 待审阅 · 做看板")
+
         let (done, doneEvent) = try database.update(id: task.id, patch: TaskPatch(status: .done))
         XCTAssertEqual(done.status, TaskStatus.done)
         XCTAssertEqual(doneEvent?.shouldAnnounce, true)

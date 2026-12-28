@@ -86,20 +86,6 @@ struct TaskDetailView: View {
                         }
                         .pickerStyle(.menu)
                         .labelsHidden()
-                        if task.status == .forReview {
-                            HStack(spacing: 8) {
-                                Button("批准") {
-                                    _ = try? store.move(id: task.id, to: .done)
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                                Button("退回") {
-                                    _ = try? store.move(id: task.id, to: .inProgress)
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                            }
-                        }
                     }
 
                     VStack(alignment: .leading, spacing: 8) {

@@ -253,21 +253,9 @@ private struct ColumnView: View {
                             .frame(maxWidth: .infinity, minHeight: 72)
                     } else {
                         ForEach(tasks) { task in
-                            VStack(alignment: .leading, spacing: 8) {
-                                TaskCardView(task: task, selected: task.id == selectedID)
-                                    .onTapGesture { onSelect(task) }
-                                if task.status == .forReview {
-                                    HStack(spacing: 6) {
-                                        Button("批准") { onMove(task, .done) }
-                                            .buttonStyle(.borderedProminent)
-                                            .controlSize(.small)
-                                        Button("退回") { onMove(task, .inProgress) }
-                                            .buttonStyle(.bordered)
-                                            .controlSize(.small)
-                                    }
-                                }
-                            }
-                            .contextMenu {
+                            TaskCardView(task: task, selected: task.id == selectedID)
+                                .onTapGesture { onSelect(task) }
+                                .contextMenu {
                                 ForEach(TaskStatus.boardOrder) { next in
                                     if next != task.status {
                                         Button("移到 \(next.title)") {
