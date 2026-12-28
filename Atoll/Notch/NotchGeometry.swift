@@ -37,21 +37,34 @@ struct NotchMetrics: Equatable {
         )
     }
 
-    func expandedSize(taskCount: Int, groupCount: Int) -> CGSize {
-        let width = min(max(screenFrame.width * 0.48, 560), screenFrame.width - 32)
-        let rows = CGFloat(max(taskCount, 1))
-        let groups = CGFloat(max(groupCount, 1))
-        let content = 58 + 42 + groups * 24 + rows * 28 + 56
-        let height = min(max(content, 280), screenFrame.height - 28)
+    func expandedSize(tallestColumn: Int, openColumns: Int, emptyColumns: Int) -> CGSize {
+        let emptyWidth: CGFloat = emptyColumns > 0 ? 126 : 0
+        let columnWidth: CGFloat = 168
+        let gaps = CGFloat(max(openColumns + (emptyColumns > 0 ? 1 : 0) - 1, 0)) * 8
+        let fitted = 24 + CGFloat(max(openColumns, 1)) * columnWidth + emptyWidth + gaps
+        let width = min(max(fitted, screenFrame.width * 0.62), screenFrame.width - 24)
+        let rows = CGFloat(min(max(tallestColumn, 1), 7))
+        let content = 46 + 32 + rows * 90 + 30
+        let height = min(max(content, 320), screenFrame.height - 28)
         return CGSize(width: width, height: height)
     }
 
-    func panelFrame(expanded: Bool, alerting: Bool, taskCount: Int = 0, groupCount: Int = 0) -> CGRect {
+    func panelFrame(
+        expanded: Bool,
+        alerting: Bool,
+        tallestColumn: Int = 0,
+        openColumns: Int = 0,
+        emptyColumns: Int = 0
+    ) -> CGRect {
         let size: CGSize
         if expanded {
-            size = expandedSize(taskCount: taskCount, groupCount: groupCount)
+            size = expandedSize(
+                tallestColumn: tallestColumn,
+                openColumns: openColumns,
+                emptyColumns: emptyColumns
+            )
         } else if alerting {
-            size = CGSize(width: max(collapsedSize.width, 320), height: collapsedSize.height + 36)
+            size = CGSize(width: max(collapsedSize.width, 372), height: collapsedSize.height + 64)
         } else {
             size = collapsedSize
         }

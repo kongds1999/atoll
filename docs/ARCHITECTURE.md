@@ -21,8 +21,8 @@ Agent / CLI / inbox
 - `Domain`: task, status, session models. No UI, no I/O.
 - `Store`: SQLite schema, migrations, monotonic numbering.
 - `Server`: loopback HTTP + SSE. Token required except `/v1/health`.
-- `Notch`: screen geometry and a non-activating `NSPanel`.
-- `UI`: board, detail overlay, island. Detail uses the same dark rounded overlay surface as the island.
+- `Notch`: screen geometry, a spring-driven island panel, and a non-activating `NSPanel`.
+- `UI`: board, detail overlay, island. The expanded island is a compact board with the same columns, cards, and empty-column stack. Detail uses the same dark rounded overlay surface as the island.
 
 ## Numbering
 

@@ -95,10 +95,11 @@ struct BoardView: View {
             HStack(alignment: .top, spacing: 8) {
                 ForEach(groups) { group in
                     if group.collapsed {
-                        CompactColumnStack(statuses: group.statuses, width: 128) { status in
+                        CompactColumnStack(statuses: group.statuses) { status in
                             expandedEmptyColumns.insert(status)
                         }
                         .fixedSize(horizontal: true, vertical: false)
+                        .layoutPriority(1)
                     } else if let status = group.statuses.first {
                         ColumnView(
                             status: status,
@@ -180,7 +181,6 @@ private struct BoardColumnGroup: Identifiable {
 
 private struct CompactColumnStack: View {
     var statuses: [TaskStatus]
-    var width: CGFloat
     var onExpand: (TaskStatus) -> Void
 
     var body: some View {
@@ -195,7 +195,7 @@ private struct CompactColumnStack: View {
                             .font(.system(size: 13, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 8)
                         Text("0")
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .foregroundStyle(.secondary)
@@ -203,6 +203,7 @@ private struct CompactColumnStack: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
+                    .frame(minWidth: 136, alignment: .leading)
                     .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(.plain)
@@ -210,7 +211,7 @@ private struct CompactColumnStack: View {
                 .help("展开 \(status.title)")
             }
         }
-        .frame(width: width, alignment: .top)
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

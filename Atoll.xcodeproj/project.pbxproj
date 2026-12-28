@@ -21,6 +21,7 @@
 		93EA14CF482F52B211484F30 /* InboxWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */; };
 		C0ABD7D29FFF9DA3005C9C5A /* AppPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477712E14178FACC6ABC397A /* AppPaths.swift */; };
 		C149538FC7E44FEE6280D49A /* CLI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5774FE9DB09CE2DC35BAFD3 /* CLI.swift */; };
+		CEA0F76774741FA08D5135E6 /* IslandPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B62A9292A3B84187BB6821F9 /* IslandPresentation.swift */; };
 		E481E70899CD08DBD5151FC0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA0C9D4F524C19F3C32E9AA2 /* Assets.xcassets */; };
 		E8616D882F61F8231CD74A79 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1B920BA09AE2DAF6C824F79 /* Models.swift */; };
 		E8ADD669074D2273B5AA8EC0 /* BoardDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = C625AE991A36E53ABF996E57 /* BoardDatabase.swift */; };
@@ -52,6 +53,7 @@
 		8299E74452A99306822C8760 /* Atoll.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Atoll.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8D5C56840275D29F41610E1D /* AtollCLI */ = {isa = PBXFileReference; includeInIndex = 0; path = AtollCLI; sourceTree = BUILT_PRODUCTS_DIR; };
 		9E3DAF23DFAEF765EC758E19 /* InboxWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxWatcher.swift; sourceTree = "<group>"; };
+		B62A9292A3B84187BB6821F9 /* IslandPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandPresentation.swift; sourceTree = "<group>"; };
 		B7E0AD6EB2F6330C4244C7B6 /* TaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDetailView.swift; sourceTree = "<group>"; };
 		C625AE991A36E53ABF996E57 /* BoardDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardDatabase.swift; sourceTree = "<group>"; };
 		C825BCE57810B19DD13E8737 /* IslandView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandView.swift; sourceTree = "<group>"; };
@@ -68,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				03E4BDA55BECAED9621FF2E0 /* IslandController.swift */,
+				B62A9292A3B84187BB6821F9 /* IslandPresentation.swift */,
 				2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */,
 			);
 			path = Notch;
@@ -300,6 +303,7 @@
 				3E00A46B59D60A3B79D5194F /* BoardView.swift in Sources */,
 				93EA14CF482F52B211484F30 /* InboxWatcher.swift in Sources */,
 				E8E816C38F35E4716BA855B7 /* IslandController.swift in Sources */,
+				CEA0F76774741FA08D5135E6 /* IslandPresentation.swift in Sources */,
 				6AC3523148EF1B63AD2C49A4 /* IslandView.swift in Sources */,
 				288B8097B3D8E1ED60CC98DF /* LocalAPIServer.swift in Sources */,
 				E8616D882F61F8231CD74A79 /* Models.swift in Sources */,
