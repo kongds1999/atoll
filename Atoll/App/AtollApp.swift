@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async {
             AppRuntime.fitBoardWindow()
+            AppRuntime.applyOverlayScrollers()
         }
     }
 
@@ -138,6 +139,23 @@ final class AppRuntime {
         if let window = NSApp.windows.first(where: { $0.title == "Atoll" }) {
             window.setFrame(frame, display: true)
         }
+    }
+
+    static func applyOverlayScrollers() {
+        for window in NSApp.windows {
+            applyOverlayScrollers(in: window.contentView)
+        }
+    }
+
+    private static func applyOverlayScrollers(in view: NSView?) {
+        guard let view else { return }
+        if let scroll = view as? NSScrollView {
+            scroll.scrollerStyle = .overlay
+            scroll.autohidesScrollers = true
+            scroll.verticalScroller?.controlSize = .small
+            scroll.horizontalScroller?.controlSize = .small
+        }
+        view.subviews.forEach { applyOverlayScrollers(in: $0) }
     }
 }
 

@@ -5,17 +5,30 @@ struct BoardView: View {
     @State private var showingComposer = false
     @State private var query = ""
     @State private var expandedEmptyColumns: Set<TaskStatus> = []
+    @State private var lastSelectedTaskID: UUID?
 
     var body: some View {
         NavigationSplitView {
             sidebar
         } detail: {
-            HStack(spacing: 0) {
+            ZStack(alignment: .trailing) {
                 board
                 if store.selectedTask != nil {
-                    Divider()
-                    TaskDetailView(store: store)
-                        .frame(width: 320)
+                    TaskDetailPanel(store: store)
+                        .transition(.move(edge: .trailing))
+                        .zIndex(1)
+                }
+            }
+            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: store.selectedTaskID)
+            .onExitCommand {
+                store.selectedTaskID = nil
+            }
+            .atollOverlayEscape(isActive: store.selectedTaskID != nil) {
+                store.selectedTaskID = nil
+            }
+            .onChange(of: store.selectedTaskID) { _, newValue in
+                if let newValue {
+                    lastSelectedTaskID = newValue
                 }
             }
         }
@@ -29,11 +42,29 @@ struct BoardView: View {
                 }
                 .help("新建任务")
             }
+            ToolbarItem(placement: .primaryAction) {
+                Button(action: toggleDetailSidebar) {
+                    Image(systemName: "sidebar.right")
+                }
+                .help("切换详情浮层")
+                .disabled(store.tasks.isEmpty)
+            }
         }
         .sheet(isPresented: $showingComposer) {
             ComposerView(store: store, isPresented: $showingComposer)
         }
         .searchable(text: $query, prompt: "搜索编号、标题或会话")
+        .onAppear {
+            AppRuntime.applyOverlayScrollers()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                AppRuntime.applyOverlayScrollers()
+            }
+        }
+        .onChange(of: store.selectedTaskID) { _, _ in
+            DispatchQueue.main.async {
+                AppRuntime.applyOverlayScrollers()
+            }
+        }
     }
 
     private var sidebar: some View {
@@ -87,6 +118,18 @@ struct BoardView: View {
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func toggleDetailSidebar() {
+        if store.selectedTaskID != nil {
+            store.selectedTaskID = nil
+            return
+        }
+        if let lastSelectedTaskID, store.tasks.contains(where: { $0.id == lastSelectedTaskID }) {
+            store.selectedTaskID = lastSelectedTaskID
+            return
+        }
+        store.selectedTaskID = store.tasks.first?.id
     }
 
     private func isCollapsed(_ status: TaskStatus) -> Bool {
@@ -229,6 +272,8 @@ private struct ColumnView: View {
                     }
                 }
             }
+            .scrollIndicators(.automatic)
+            .atollOverlayScrollers()
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -266,7 +311,7 @@ struct TaskCardView: View {
             }
             if let session = task.session {
                 HStack(spacing: 6) {
-                    AgentIconView(source: session.source, size: 14)
+                    AgentIconView(source: session.source, size: 16)
                     Text(session.source.title)
                     Text(session.shortID)
                         .monospaced()

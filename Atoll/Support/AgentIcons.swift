@@ -9,7 +9,7 @@ enum AgentIcons {
         if let cached = cache[source.rawValue] {
             return cached
         }
-        let image = installedIcon(for: source) ?? bundledIcon(for: source) ?? fallbackIcon()
+        let image = bundledIcon(for: source) ?? installedIcon(for: source) ?? fallbackIcon()
         cache[source.rawValue] = image
         return image
     }
@@ -56,17 +56,17 @@ enum AgentIcons {
     private static func bundleIDs(for source: SessionSource) -> [String] {
         switch source {
         case .grokBuild:
-            ["ai.x.GrokApp", "com.xai.grok", "com.grok.mac"]
+            ["com.todesktop.230313mzl4w4u92", "co.anysphere.cursor", "com.cursor.Cursor"]
         case .cursor:
-            ["com.todesktop.230313mzl4w4u92", "com.cursor.Cursor"]
+            ["com.todesktop.230313mzl4w4u92", "com.cursor.Cursor", "co.anysphere.cursor"]
         case .claude:
             ["com.anthropic.claudefordesktop", "com.anthropic.claude"]
         case .codex:
-            ["com.openai.chat", "com.openai.codex", "com.openai.chatgpt"]
+            ["com.openai.codex", "com.openai.chat", "com.openai.chatgpt"]
         case .gemini:
             ["com.google.GeminiMacOS", "com.google.gemini"]
         case .copilot:
-            ["com.github.GitHubClient", "com.github.stormbreaker.prod"]
+            ["com.github.githubapp", "com.github.GitHubClient", "com.github.stormbreaker.prod"]
         case .windsurf:
             ["com.exafunction.windsurf", "com.windsurf.app"]
         case .custom:
@@ -85,8 +85,11 @@ struct AgentIconView: View {
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
-            .clipped()
-            .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+            }
             .accessibilityLabel(source.title)
     }
 }

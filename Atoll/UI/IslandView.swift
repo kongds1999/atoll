@@ -34,7 +34,7 @@ struct IslandView: View {
         .padding(.horizontal, mode == .collapsed ? 12 : 16)
         .padding(.vertical, mode == .collapsed ? 6 : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(islandBackground)
+        .background(OverlaySurface(cornerRadius: metrics.hasPhysicalNotch && mode == .collapsed ? 12 : AtollTheme.islandRadius))
         .clipShape(RoundedRectangle(cornerRadius: metrics.hasPhysicalNotch && mode == .collapsed ? 12 : AtollTheme.islandRadius, style: .continuous))
         .shadow(color: .black.opacity(metrics.hasPhysicalNotch ? 0 : 0.18), radius: 16, y: 8)
         .animation(.spring(response: 0.36, dampingFraction: 0.78), value: mode)
@@ -144,6 +144,8 @@ struct IslandView: View {
                         }
                     }
                 }
+                .scrollIndicators(.automatic)
+                .atollOverlayScrollers()
             }
 
             Button(action: onOpenBoard) {
@@ -170,17 +172,5 @@ struct IslandView: View {
 
     private var summary: String {
         "\(store.tasks.count) 个任务 · \(store.activeCount) 活跃"
-    }
-
-    @ViewBuilder
-    private var islandBackground: some View {
-        if #available(macOS 26.0, *) {
-            RoundedRectangle(cornerRadius: AtollTheme.islandRadius, style: .continuous)
-                .fill(.black.opacity(0.82))
-                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: AtollTheme.islandRadius))
-        } else {
-            RoundedRectangle(cornerRadius: AtollTheme.islandRadius, style: .continuous)
-                .fill(.black.opacity(0.88))
-        }
     }
 }

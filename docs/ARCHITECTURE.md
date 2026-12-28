@@ -22,7 +22,7 @@ Agent / CLI / inbox
 - `Store`: SQLite schema, migrations, monotonic numbering.
 - `Server`: loopback HTTP + SSE. Token required except `/v1/health`.
 - `Notch`: screen geometry and a non-activating `NSPanel`.
-- `UI`: board, detail, island.
+- `UI`: board, detail overlay, island. Detail uses the same dark rounded overlay surface as the island.
 
 ## Numbering
 
@@ -36,6 +36,7 @@ A task stores:
 - title
 - source (`grok-build`, `cursor`, `claude`, `codex`, `gemini`, `copilot`, `windsurf`, `custom`)
 - unknown sources fall back to `custom` and the generic icon
+- known sources use the bundled official product icon, then the installed app icon
 - URL
 - session status
 - last activity
