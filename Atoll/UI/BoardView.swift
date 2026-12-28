@@ -116,6 +116,7 @@ struct BoardView: View {
             }
             .padding(10)
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: groups.map(\.id))
             .onChange(of: store.tasks.map(\.status)) { _, _ in
                 expandedEmptyColumns = expandedEmptyColumns.filter { store.count(in: $0) == 0 }
             }
@@ -141,13 +142,16 @@ struct BoardView: View {
 
     private func columnGroups() -> [BoardColumnGroup] {
         var groups: [BoardColumnGroup] = []
+        var collapsedEmpty: [TaskStatus] = []
         for status in TaskStatus.boardOrder {
-            let collapsed = isCollapsed(status)
-            if collapsed, let last = groups.last, last.collapsed {
-                groups[groups.count - 1].statuses.append(status)
+            if isCollapsed(status) {
+                collapsedEmpty.append(status)
             } else {
-                groups.append(BoardColumnGroup(statuses: [status], collapsed: collapsed))
+                groups.append(BoardColumnGroup(statuses: [status], collapsed: false))
             }
+        }
+        if !collapsedEmpty.isEmpty {
+            groups.append(BoardColumnGroup(statuses: collapsedEmpty, collapsed: true))
         }
         return groups
     }
