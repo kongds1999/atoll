@@ -211,7 +211,7 @@ private struct SettingsView: View {
         Form {
             LabeledContent("本地接口", value: "http://127.0.0.1:\(AppPaths.apiPort)")
             LabeledContent("数据目录", value: (try? AppPaths.supportDirectory.path) ?? "")
-            Text("Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会提醒一次。")
+            Text("Agent 通过 atoll CLI 或本地接口更新任务。创建或完成任务时，刘海岛和系统通知会带上标题提醒一次，标题最长 24 个字。")
                 .foregroundStyle(.secondary)
         }
         .padding(20)

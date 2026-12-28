@@ -52,6 +52,7 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(done.status, TaskStatus.done)
         XCTAssertEqual(doneEvent?.shouldAnnounce, true)
         XCTAssertEqual(doneEvent?.message, "\(task.displayNumber) 已完成")
+        XCTAssertEqual(doneEvent?.announcementHeadline(for: done), "\(task.displayNumber) 已完成 · 做看板")
 
         let fetched = try database.task(number: task.number)
         XCTAssertEqual(fetched.session?.url, "https://cursor.com/agents/bc-test-session")
@@ -76,5 +77,14 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(SessionSource.parse("openai-codex"), .codex)
         XCTAssertEqual(SessionSource.parse("claude-code"), .claude)
         XCTAssertEqual(SessionSource.parse("some-new-agent"), .custom)
+    }
+
+    func testAnnouncementTitleIsClipped() {
+        XCTAssertEqual(BoardTask.clippedAnnouncementTitle("短标题"), "短标题")
+        let long = String(repeating: "题", count: BoardTask.announcementTitleLimit + 6)
+        let clipped = BoardTask.clippedAnnouncementTitle(long)
+        XCTAssertEqual(clipped.count, BoardTask.announcementTitleLimit)
+        XCTAssertTrue(clipped.hasSuffix("…"))
+        XCTAssertEqual(String(clipped.dropLast()), String(repeating: "题", count: BoardTask.announcementTitleLimit - 1))
     }
 }

@@ -12,11 +12,11 @@ final class StatusNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     func announce(_ event: StatusEvent, task: BoardTask?) {
         let content = UNMutableNotificationContent()
-        content.title = event.message
+        content.title = event.announcementHeadline(for: task)
         if let task {
-            content.subtitle = task.title
             if let session = task.session {
-                content.body = "\(session.source.title) · \(session.title)"
+                content.subtitle = session.source.title
+                content.body = session.title
             } else if !task.progress.isEmpty {
                 content.body = task.progress
             }

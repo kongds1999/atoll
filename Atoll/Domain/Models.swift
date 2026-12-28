@@ -126,6 +126,21 @@ struct BoardTask: Codable, Hashable, Sendable, Identifiable {
     var displayNumber: String {
         String(format: "#%03d", number)
     }
+
+    /// Popup copy keeps titles short enough for the island and system banners.
+    static let announcementTitleLimit = 24
+
+    var announcementTitle: String {
+        Self.clippedAnnouncementTitle(title)
+    }
+
+    static func clippedAnnouncementTitle(_ title: String, limit: Int = announcementTitleLimit) -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard limit > 0 else { return "" }
+        guard trimmed.count > limit else { return trimmed }
+        let end = trimmed.index(trimmed.startIndex, offsetBy: max(limit - 1, 0))
+        return String(trimmed[..<end]) + "…"
+    }
 }
 
 struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
@@ -140,6 +155,13 @@ struct StatusEvent: Codable, Hashable, Sendable, Identifiable {
 
     var shouldAnnounce: Bool {
         kind == "created" || (kind == "status" && toStatus == .done)
+    }
+
+    func announcementHeadline(for task: BoardTask?) -> String {
+        guard let task else { return message }
+        let title = task.announcementTitle
+        guard !title.isEmpty else { return message }
+        return "\(message) · \(title)"
     }
 
     static func created(for task: BoardTask) -> StatusEvent {

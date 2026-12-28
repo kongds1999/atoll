@@ -124,13 +124,13 @@ struct IslandView: View {
             }
             VStack(alignment: .leading, spacing: 3) {
                 if let event = store.highlightedEvent {
-                    Text(event.message)
+                    Text(event.announcementHeadline(for: highlightedTask))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
-                if let task = highlightedTask {
-                    Text(task.title)
+                if let task = highlightedTask, !task.progress.isEmpty {
+                    Text(task.progress)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.78))
                         .lineLimit(1)
