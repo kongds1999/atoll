@@ -14,9 +14,7 @@ final class IslandController {
     private var alertWork: DispatchWorkItem?
     private var animator: IslandFrameAnimator?
     private var targetFrame: CGRect = .zero
-    private var expandedHoverRectAtRest: CGRect = .zero
     private var restoreExpandedAfterAlert = false
-    private var restoreHoverRect: CGRect = .zero
     private let onOpenBoard: () -> Void
     private let onSelect: (BoardTask) -> Void
 
@@ -67,17 +65,7 @@ final class IslandController {
         installMonitors()
         _ = store.addListener { [weak self] _ in
             Task { @MainActor in
-                guard let self else { return }
-                // Remember the board the pointer was hovering before a status
-                // change resizes it, so the post-alert restore can still see
-                // a pointer that stayed on the old lower or outer edge.
-                if self.presentation.mode == .expanded {
-                    self.rememberExpandedHoverRect()
-                }
-                self.syncFrame(animated: true)
-                if self.presentation.mode == .expanded {
-                    self.rememberExpandedHoverRect()
-                }
+                self?.syncFrame(animated: true)
             }
         }
 
@@ -95,35 +83,24 @@ final class IslandController {
     func presentStatusChange() {
         alertWork?.cancel()
         collapseWork?.cancel()
-        // A later overlapping alert must keep the hover snapshot from the
-        // first one. The island is already in the alerting size by then.
+        // A later overlapping alert must keep whether the board was already
+        // open. The island is already in the alerting size by then.
         if presentation.mode != .alerting {
-            if presentation.mode == .expanded {
-                rememberExpandedHoverRect()
-                restoreExpandedAfterAlert = true
-                restoreHoverRect = expandedHoverRectAtRest
-            } else {
-                restoreExpandedAfterAlert = false
-                restoreHoverRect = .zero
-            }
+            restoreExpandedAfterAlert = presentation.mode == .expanded
         }
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            // Reopen an already expanded board only while the pointer is still
-            // over the board that was showing. A collapsed island stays shut
-            // unless the pointer is actually on the island.
+            // Reopen an already expanded board only while the pointer is over
+            // the board as it stands now. A collapsed island stays shut unless
+            // the pointer is actually on the island.
             let reopen = IslandAlertRestore.shouldExpand(
                 wasExpanded: self.restoreExpandedAfterAlert,
                 pointerOverLiveIsland: self.pointerIsOverIsland(),
-                pointerOverRestoreRect: self.restoreHoverRect.contains(NSEvent.mouseLocation)
+                pointerOverRestoreRect: self.expandedHoverRect().contains(NSEvent.mouseLocation)
             )
             self.restoreExpandedAfterAlert = false
-            self.restoreHoverRect = .zero
             self.setMode(reopen ? .expanded : .collapsed)
-            if reopen && !self.pointerIsOverIsland() {
-                self.scheduleCollapse()
-            }
         }
         alertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: work)
@@ -149,11 +126,6 @@ final class IslandController {
             presentation.retainedMode = mode
         }
         presentation.mode = mode
-        if mode == .expanded {
-            rememberExpandedHoverRect()
-        } else if mode == .collapsed {
-            expandedHoverRectAtRest = .zero
-        }
         syncFrame(animated: true)
     }
 
@@ -222,15 +194,6 @@ final class IslandController {
         return frame.insetBy(dx: -10, dy: -8)
     }
 
-    private func rememberExpandedHoverRect() {
-        let current = expandedHoverRect()
-        if expandedHoverRectAtRest.width < 1 || expandedHoverRectAtRest.height < 1 {
-            expandedHoverRectAtRest = current
-        } else {
-            expandedHoverRectAtRest = expandedHoverRectAtRest.union(current)
-        }
-    }
-
     private func scheduleCollapse() {
         collapseWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -261,7 +224,7 @@ final class IslandController {
 
 enum IslandAlertRestore {
     /// Collapsed islands expand only from a real hover. An island that was
-    /// already open may reopen from the board bounds captured before the alert.
+    /// already open may reopen from the board bounds after the alert.
     static func shouldExpand(
         wasExpanded: Bool,
         pointerOverLiveIsland: Bool,

@@ -96,7 +96,7 @@ final class BoardDatabaseTests: XCTestCase {
         )
     }
 
-    func testExpandedAlertRestoresFromCapturedBoardBounds() {
+    func testExpandedAlertRestoresFromCurrentBoardBounds() {
         XCTAssertTrue(
             IslandAlertRestore.shouldExpand(
                 wasExpanded: true,
