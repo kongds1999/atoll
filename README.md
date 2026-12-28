@@ -40,6 +40,14 @@ xcodegen generate
 
 应用打开后，本地接口在 `http://127.0.0.1:47821`。
 
+打 DMG：
+
+```bash
+./Scripts/package-dmg.sh
+```
+
+产物在 `dist/Atoll-1.0.0.dmg`。打开 DMG 后把 `Atoll.app` 拖进 Applications。当前是本机开发签名，第一次打开如果被拦住，在访达里右键应用选“打开”。
+
 ## 给 agent 用
 
 ```bash
