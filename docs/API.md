@@ -40,6 +40,10 @@ Create body:
 
 Inbox 目录接受同样的任务草稿 JSON，或带 `number` + `patch` 的更新信封。
 
+## MCP
+
+`POST /mcp` 接受 JSON-RPC。stdio 入口是 `atoll mcp`。工具和传输见 `docs/MCP.md`。
+
 ## Events
 
 - `GET /v1/events` Server-Sent Events。只推送当前变化，不保存历史记录。

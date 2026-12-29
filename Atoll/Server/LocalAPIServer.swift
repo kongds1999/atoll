@@ -94,6 +94,26 @@ final class LocalAPIServer: @unchecked Sendable {
             return
         }
 
+        if request.path == "/mcp" {
+            if request.method == "GET" {
+                reply(connection, status: 405, body: ["error": "MCP 使用 POST /mcp"])
+                return
+            }
+            guard request.method == "POST" else {
+                reply(connection, status: 405, body: ["error": "MCP 使用 POST /mcp"])
+                return
+            }
+            Task { @MainActor in
+                let result = BoardMCP.handle(body, store: self.store)
+                if let data = result.data {
+                    self.reply(connection, status: result.status, data: data)
+                } else {
+                    self.reply(connection, status: result.status, data: Data())
+                }
+            }
+            return
+        }
+
         Task { @MainActor in
             do {
                 let payload = try self.route(request, body: body)
@@ -197,7 +217,15 @@ final class LocalAPIServer: @unchecked Sendable {
     }
 
     private func reply(_ connection: NWConnection, status: Int, data: Data) {
-        let reason = status == 200 ? "OK" : "Error"
+        let reason: String
+        switch status {
+        case 200: reason = "OK"
+        case 202: reason = "Accepted"
+        case 401: reason = "Unauthorized"
+        case 404: reason = "Not Found"
+        case 405: reason = "Method Not Allowed"
+        default: reason = "Error"
+        }
         var header = "HTTP/1.1 \(status) \(reason)\r\n"
         header += "Content-Type: application/json; charset=utf-8\r\n"
         header += "Content-Length: \(data.count)\r\n"

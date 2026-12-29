@@ -33,7 +33,8 @@ cat > "$STAGE/安装说明.txt" <<'EOF'
 2. 或到 系统设置 → 隐私与安全性，选择仍要打开
 
 命令行工具 atoll 可复制到 /usr/local/bin。
-应用打开后，本地接口在 http://127.0.0.1:47821
+应用打开后，agent 用 MCP 接入：把命令配成 atoll mcp。
+也可以 POST http://127.0.0.1:47821/mcp ，并带上本地令牌。
 EOF
 
 rm -f "$DMG"

@@ -39,14 +39,8 @@ struct OverlaySurface: View {
     var cornerRadius: CGFloat = AtollTheme.islandRadius
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.black.opacity(0.82))
-                .glassEffect(.regular.tint(.black.opacity(0.35)), in: .rect(cornerRadius: cornerRadius))
-        } else {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(.black.opacity(0.88))
-        }
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(Color.black)
     }
 }
 
