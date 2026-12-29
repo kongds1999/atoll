@@ -3,6 +3,10 @@ import AppKit
 struct NotchMetrics: Equatable {
     static let blurPad: CGFloat = 64
     static let inverseRadius: CGFloat = 16
+    /// Left wing holds the app icon and stays close to the notch so it does not cover app menus.
+    static let collapsedLeftWing: CGFloat = 44
+    /// Right wing holds the truncated title and the active count, clear of the camera housing.
+    static let collapsedRightWing: CGFloat = 112
 
     var screenFrame: CGRect
     var hasPhysicalNotch: Bool
@@ -10,6 +14,14 @@ struct NotchMetrics: Equatable {
     var notchHeight: CGFloat
     var collapsedSize: CGSize
     var islandOriginY: CGFloat
+
+    var collapsedLeftSlot: CGFloat {
+        max(Self.collapsedLeftWing - 12, 16)
+    }
+
+    var collapsedRightSlot: CGFloat {
+        max(Self.collapsedRightWing - 12, 48)
+    }
 
     static func current(for screen: NSScreen = NSScreen.main ?? NSScreen.screens[0]) -> NotchMetrics {
         let frame = screen.frame
@@ -28,8 +40,7 @@ struct NotchMetrics: Equatable {
 
         let notchHeight = hasNotch ? topInset : menuBarHeight
         let collapsed = CGSize(
-            // Notch machines keep the title on the right wing so it is not hidden by the cutout.
-            width: hasNotch ? notchWidth + 220 : 228,
+            width: hasNotch ? notchWidth + Self.collapsedLeftWing + Self.collapsedRightWing : 228,
             height: hasNotch ? notchHeight : 32
         )
         let originY = frame.maxY - collapsed.height

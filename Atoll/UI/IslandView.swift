@@ -102,23 +102,45 @@ struct IslandView: View {
     }
 
     private var collapsedBody: some View {
-        HStack(spacing: 8) {
-            artwork(featuredTask, size: 16)
+        Group {
             if metrics.hasPhysicalNotch {
-                Spacer(minLength: metrics.notchWidth)
+                // Keep the icon on the left wing and the title on the right wing.
+                // The center gap matches the camera housing, including the padding already applied.
+                HStack(spacing: 0) {
+                    artwork(featuredTask, size: 16)
+                        .frame(width: metrics.collapsedLeftSlot, alignment: .leading)
+                    Color.clear
+                        .frame(width: metrics.notchWidth)
+                    HStack(spacing: 6) {
+                        collapsedTitle
+                        Spacer(minLength: 4)
+                        collapsedCount
+                    }
+                    .frame(width: metrics.collapsedRightSlot, alignment: .leading)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    artwork(featuredTask, size: 16)
+                    collapsedTitle
+                    Spacer(minLength: 6)
+                    collapsedCount
+                }
             }
-            Text(featuredTask?.title ?? "Atoll")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            if !metrics.hasPhysicalNotch {
-                Spacer(minLength: 6)
-            }
-            Text("\(store.activeCount)")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.72))
-                .monospacedDigit()
         }
+    }
+
+    private var collapsedTitle: some View {
+        Text(featuredTask?.title ?? "Atoll")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+    }
+
+    private var collapsedCount: some View {
+        Text("\(store.activeCount)")
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white.opacity(0.72))
+            .monospacedDigit()
     }
 
     private var alertingBody: some View {
