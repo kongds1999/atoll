@@ -68,7 +68,7 @@ final class IslandController {
         panel.isMovableByWindowBackground = false
         panel.ignoresMouseEvents = false
 
-        let container = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        let container = IslandContainerView(frame: CGRect(origin: .zero, size: frame.size))
         container.wantsLayer = true
         container.layer?.backgroundColor = NSColor.clear.cgColor
         container.layer?.masksToBounds = false
@@ -97,6 +97,7 @@ final class IslandController {
             self?.session.panelSize = frame.size
             self?.hosting?.interactiveRect = self?.interactiveRect(for: frame.size) ?? CGRect(origin: .zero, size: frame.size)
             self?.refreshOuterBlur(panelSize: frame.size)
+            self?.updateMousePassthrough()
         }
         animator?.jump(to: frame)
         installMonitors()
@@ -168,6 +169,7 @@ final class IslandController {
         }
         hosting?.interactiveRect = interactiveRect()
         refreshOuterBlur()
+        updateMousePassthrough()
     }
 
     private func refreshOuterBlur(panelSize: CGSize? = nil) {
@@ -235,14 +237,43 @@ final class IslandController {
             collapseWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.28, execute: work)
         }
+        updateMousePassthrough()
+    }
+
+    /// The blur margin is part of the panel, and hit testing alone still leaves
+    /// that window in front of the apps underneath. Ignore mouse events unless
+    /// the pointer is on the island itself.
+    private func updateMousePassthrough() {
+        guard let panel else { return }
+        let pad = NotchMetrics.blurPad
+        let islandFrame = CGRect(
+            x: panel.frame.minX + pad,
+            y: panel.frame.minY + pad,
+            width: max(panel.frame.width - pad * 2, 0),
+            height: max(panel.frame.height - pad, 0)
+        )
+        panel.ignoresMouseEvents = !islandFrame.contains(NSEvent.mouseLocation)
+    }
+}
+
+final class IslandContainerView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        // Transparent blur margins must not eat clicks meant for windows underneath.
+        return hit === self ? nil : hit
     }
 }
 
 final class IslandHostingView: NSHostingView<IslandView> {
     var interactiveRect: CGRect = .zero
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard interactiveRect.contains(point) else { return nil }
+        // hitTest receives the point in the unflipped container. Convert into this
+        // flipped hosting view so the island, pinned to the top, stays clickable.
+        let local = convert(point, from: superview)
+        guard interactiveRect.contains(local) else { return nil }
         return super.hitTest(point)
     }
 }

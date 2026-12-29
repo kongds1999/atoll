@@ -28,7 +28,8 @@ struct NotchMetrics: Equatable {
 
         let notchHeight = hasNotch ? topInset : menuBarHeight
         let collapsed = CGSize(
-            width: hasNotch ? notchWidth + 72 : 228,
+            // Notch machines keep the title on the right wing so it is not hidden by the cutout.
+            width: hasNotch ? notchWidth + 220 : 228,
             height: hasNotch ? notchHeight : 32
         )
         let originY = frame.maxY - collapsed.height
@@ -44,7 +45,7 @@ struct NotchMetrics: Equatable {
     }
 
     func expandedBodySize() -> CGSize {
-        CGSize(width: min(392, screenFrame.width - 80), height: 198)
+        CGSize(width: min(392, screenFrame.width - 80), height: 252)
     }
 
     func alertingBodySize() -> CGSize {

@@ -32,6 +32,7 @@ struct IslandView: View {
                 .padding(.top, contentTopPadding)
                 .padding(.bottom, contentBottomPadding)
                 .frame(width: shapeSize.width, height: shapeSize.height, alignment: mode == .collapsed ? .center : .top)
+                .clipShape(chromeShape)
         }
         .frame(width: shapeSize.width + NotchMetrics.blurPad * 2, height: shapeSize.height + NotchMetrics.blurPad, alignment: .top)
         .animation(.spring(response: 0.42, dampingFraction: 0.88), value: mode)
@@ -103,11 +104,16 @@ struct IslandView: View {
     private var collapsedBody: some View {
         HStack(spacing: 8) {
             artwork(featuredTask, size: 16)
+            if metrics.hasPhysicalNotch {
+                Spacer(minLength: metrics.notchWidth)
+            }
             Text(featuredTask?.title ?? "Atoll")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-            Spacer(minLength: 6)
+            if !metrics.hasPhysicalNotch {
+                Spacer(minLength: 6)
+            }
             Text("\(store.activeCount)")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white.opacity(0.72))
@@ -158,6 +164,7 @@ struct IslandView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.white.opacity(0.55))
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -187,6 +194,7 @@ struct IslandView: View {
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(.white.opacity(0.45))
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
