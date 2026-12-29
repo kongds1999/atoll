@@ -36,7 +36,7 @@ enum BoardMCP {
             return [
                 "protocolVersion": version,
                 "capabilities": ["tools": ["listChanged": false]],
-                "serverInfo": ["name": "atoll", "version": "1.0.0"],
+                "serverInfo": ["name": "atoll", "version": "1.1.0"],
                 "instructions": "Atoll 是本机任务看板。先打开 Atoll 应用，再用这些工具创建任务、绑定会话并更新状态。"
             ]
         case "ping":
