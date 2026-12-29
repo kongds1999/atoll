@@ -1,6 +1,9 @@
 import AppKit
 
 struct NotchMetrics: Equatable {
+    static let blurPad: CGFloat = 64
+    static let inverseRadius: CGFloat = 16
+
     var screenFrame: CGRect
     var hasPhysicalNotch: Bool
     var notchWidth: CGFloat
@@ -24,7 +27,10 @@ struct NotchMetrics: Equatable {
         }
 
         let notchHeight = hasNotch ? topInset : menuBarHeight
-        let collapsed = CGSize(width: hasNotch ? notchWidth + 8 : 188, height: hasNotch ? notchHeight : min(menuBarHeight - 4, 28))
+        let collapsed = CGSize(
+            width: hasNotch ? notchWidth + 72 : 228,
+            height: hasNotch ? notchHeight : 32
+        )
         let originY = frame.maxY - collapsed.height
 
         return NotchMetrics(
@@ -37,24 +43,39 @@ struct NotchMetrics: Equatable {
         )
     }
 
-    func expandedSize(taskCount: Int, groupCount: Int) -> CGSize {
-        let width = min(max(screenFrame.width * 0.48, 560), screenFrame.width - 32)
-        let rows = CGFloat(max(taskCount, 1))
-        let groups = CGFloat(max(groupCount, 1))
-        let content = 58 + 42 + groups * 24 + rows * 28 + 56
-        let height = min(max(content, 280), screenFrame.height - 28)
-        return CGSize(width: width, height: height)
+    func expandedBodySize() -> CGSize {
+        CGSize(width: min(392, screenFrame.width - 80), height: 198)
     }
 
-    func panelFrame(expanded: Bool, alerting: Bool, taskCount: Int = 0, groupCount: Int = 0) -> CGRect {
-        let size: CGSize
+    func alertingBodySize() -> CGSize {
+        CGSize(width: min(max(collapsedSize.width, 368), screenFrame.width - 80), height: 84)
+    }
+
+    func contentSize(expanded: Bool, alerting: Bool) -> CGSize {
         if expanded {
-            size = expandedSize(taskCount: taskCount, groupCount: groupCount)
-        } else if alerting {
-            size = CGSize(width: max(collapsedSize.width, 320), height: collapsedSize.height + 36)
-        } else {
-            size = collapsedSize
+            let body = expandedBodySize()
+            return CGSize(width: body.width + Self.inverseRadius * 2, height: body.height)
         }
+        if alerting {
+            let body = alertingBodySize()
+            return CGSize(width: body.width + Self.inverseRadius * 2, height: body.height)
+        }
+        return collapsedSize
+    }
+
+    func contentSize(fromPanel panel: CGSize) -> CGSize {
+        CGSize(
+            width: max(panel.width - Self.blurPad * 2, 0),
+            height: max(panel.height - Self.blurPad, 0)
+        )
+    }
+
+    func panelFrame(expanded: Bool, alerting: Bool) -> CGRect {
+        let content = contentSize(expanded: expanded, alerting: alerting)
+        let size = CGSize(
+            width: content.width + Self.blurPad * 2,
+            height: content.height + Self.blurPad
+        )
         let x = screenFrame.midX - size.width / 2
         let y = screenFrame.maxY - size.height
         return CGRect(x: x, y: y, width: size.width, height: size.height)

@@ -17,7 +17,8 @@ final class IslandSession {
 
     var layoutMode: IslandMode {
         if mode != .collapsed { return mode }
-        if panelSize.height > metrics.collapsedSize.height + 10 || panelSize.width > metrics.collapsedSize.width + 24 {
+        let content = metrics.contentSize(fromPanel: panelSize)
+        if content.height > metrics.collapsedSize.height + 10 || content.width > metrics.collapsedSize.width + 24 {
             return retainedMode == .collapsed ? .expanded : retainedMode
         }
         return .collapsed
@@ -29,6 +30,7 @@ final class IslandController {
     private let store: BoardStore
     private var panel: NSPanel?
     private var hosting: IslandHostingView?
+    private var outerBlur: IslandOuterBlurView?
     private var metrics = NotchMetrics.current()
     private var session: IslandSession
     private var animator: IslandFrameAnimator?
@@ -66,18 +68,35 @@ final class IslandController {
         panel.isMovableByWindowBackground = false
         panel.ignoresMouseEvents = false
 
+        let container = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.clear.cgColor
+        container.layer?.masksToBounds = false
+
+        let blur = IslandOuterBlurView(frame: container.bounds)
+        blur.configure()
+        blur.autoresizingMask = [.width, .height]
+        container.addSubview(blur)
+
         let hosting = IslandHostingView(rootView: makeView())
         hosting.sizingOptions = []
-        hosting.frame = panel.contentView?.bounds ?? .zero
+        hosting.frame = container.bounds
         hosting.autoresizingMask = [.width, .height]
-        panel.contentView = hosting
+        hosting.wantsLayer = true
+        hosting.layer?.masksToBounds = false
+        hosting.layer?.backgroundColor = NSColor.clear.cgColor
+        hosting.layer?.isOpaque = false
+        container.addSubview(hosting)
+        panel.contentView = container
         panel.orderFrontRegardless()
 
         self.panel = panel
         self.hosting = hosting
+        self.outerBlur = blur
         animator = IslandFrameAnimator(panel: panel) { [weak self] frame in
             self?.session.panelSize = frame.size
-            self?.hosting?.interactiveRect = CGRect(origin: .zero, size: frame.size)
+            self?.hosting?.interactiveRect = self?.interactiveRect(for: frame.size) ?? CGRect(origin: .zero, size: frame.size)
+            self?.refreshOuterBlur(panelSize: frame.size)
         }
         animator?.jump(to: frame)
         installMonitors()
@@ -120,6 +139,7 @@ final class IslandController {
 
     private func refresh() {
         hosting?.interactiveRect = interactiveRect()
+        refreshOuterBlur()
         syncFrame(animated: true)
     }
 
@@ -147,21 +167,34 @@ final class IslandController {
             animator?.jump(to: frame)
         }
         hosting?.interactiveRect = interactiveRect()
+        refreshOuterBlur()
+    }
+
+    private func refreshOuterBlur(panelSize: CGSize? = nil) {
+        let size = panelSize ?? panel?.frame.size ?? session.panelSize
+        outerBlur?.apply(mode: session.layoutMode, metrics: metrics, panelSize: size)
     }
 
     private func currentTargetFrame() -> CGRect {
-        let groupCount = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }.count
-        return metrics.panelFrame(
+        metrics.panelFrame(
             expanded: session.mode == .expanded,
-            alerting: session.mode == .alerting,
-            taskCount: store.tasks.count,
-            groupCount: groupCount
+            alerting: session.mode == .alerting
         )
     }
 
     private func interactiveRect() -> CGRect {
         guard let panel else { return .zero }
-        return CGRect(origin: .zero, size: panel.frame.size)
+        return interactiveRect(for: panel.frame.size)
+    }
+
+    private func interactiveRect(for size: CGSize) -> CGRect {
+        let pad = NotchMetrics.blurPad
+        return CGRect(
+            x: pad,
+            y: 0,
+            width: max(size.width - pad * 2, 0),
+            height: max(size.height - pad, 0)
+        )
     }
 
     private func installMonitors() {
@@ -181,7 +214,14 @@ final class IslandController {
     private func handlePointer() {
         guard let panel else { return }
         let location = NSEvent.mouseLocation
-        let hoverRect = panel.frame.insetBy(dx: -8, dy: -6)
+        let pad = NotchMetrics.blurPad
+        let islandFrame = CGRect(
+            x: panel.frame.minX + pad,
+            y: panel.frame.minY + pad,
+            width: max(panel.frame.width - pad * 2, 0),
+            height: max(panel.frame.height - pad, 0)
+        )
+        let hoverRect = islandFrame.insetBy(dx: -8, dy: -6)
         if hoverRect.contains(location) {
             collapseWork?.cancel()
             if session.mode != .expanded {

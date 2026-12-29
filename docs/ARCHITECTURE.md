@@ -22,7 +22,7 @@ Agent MCP (stdio `atoll mcp` or POST /mcp)
 - `Store`: SQLite schema, migrations, monotonic numbering.
 - `Server`: loopback HTTP + SSE, plus MCP JSON-RPC at `POST /mcp`. Token required except `/v1/health`.
 - `Notch`: screen geometry and a non-activating `NSPanel`.
-- `UI`: board, detail overlay, island. Detail uses the same dark rounded overlay surface as the island.
+- `UI`: board, detail overlay, island. The island body stays opaque black; only the outer rim uses a progressive backdrop blur. Detail uses the same dark rounded overlay surface as the island.
 
 ## Numbering
 
