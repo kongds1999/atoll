@@ -1,104 +1,168 @@
 import AppKit
-import CoreImage
-import QuartzCore
 import SwiftUI
 
-enum IslandMode: Equatable {
+enum IslandMode: Equatable, Hashable {
     case collapsed
+    /// Pointer is on the notch: the island breathes out slightly around
+    /// it, content unchanged. Click or pull down to reach peek.
+    case hover
+    case peek
     case alerting
     case expanded
 }
 
+/// The notch island, v2 architecture.
+///
+/// The panel is fixed at the island's maximum size and never resizes.
+/// All morphing happens here: one `IslandChromeShape` whose frame and
+/// corner radii spring between per-mode target sizes, pinned to the top
+/// of the panel so the top edge stays flush with the screen. Content
+/// layers are each pinned to their mode's size and clipped by the shape,
+/// cross-fading in place — text never scales and never relayouts
+/// mid-morph. (Fixed panel + in-SwiftUI morph is the DynamicNotchKit /
+/// NotchKit approach; implemented locally, no dependency added.)
 struct IslandView: View {
     @Bindable var store: BoardStore
     @Bindable var presentation: IslandPresentation
     var onOpenBoard: () -> Void
     var onSelect: (BoardTask) -> Void
+    var onExpand: () -> Void = {}
+    var onCollapseToPeek: () -> Void = {}
 
-    private var mode: IslandMode { presentation.layoutMode }
+    private var mode: IslandMode { presentation.mode }
     private var metrics: NotchMetrics { presentation.metrics }
 
+    /// Shape size for the current mode. Animating this frame (plus the
+    /// radii) with one spring is the entire morph.
+    private var shapeSize: CGSize {
+        let size = presentation.targetSize
+        return size.width > 1 && size.height > 1 ? size : metrics.collapsedSize
+    }
+
+    /// Opening is a touch springier; settling back to the notch is
+    /// quicker and overshoots less past the housing.
+    private var islandSpring: Animation {
+        switch mode {
+        case .collapsed, .hover:
+            return .interactiveSpring(response: 0.32, dampingFraction: 0.9)
+        case .peek, .alerting, .expanded:
+            return .interactiveSpring(response: 0.38, dampingFraction: 0.82)
+        }
+    }
+
     var body: some View {
-        let shapeSize = liveShapeSize
         ZStack(alignment: .top) {
-            chrome(shapeSize: shapeSize)
-            islandContent(shapeSize: shapeSize)
+            chrome
+            contentLayers
                 .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
                 .clipShape(chromeShape)
         }
-        .frame(
-            width: shapeSize.width + NotchMetrics.blurPad * 2,
-            height: shapeSize.height + NotchMetrics.blurPad,
-            alignment: .top
-        )
-        .animation(.easeOut(duration: 0.18), value: store.highlightedEvent?.id)
-    }
-
-    private var liveShapeSize: CGSize {
-        let size = presentation.panelSize
-        if size.width > 1, size.height > 1 { return size }
-        return metrics.collapsedSize
-    }
-
-    @ViewBuilder
-    private func islandContent(shapeSize: CGSize) -> some View {
-        ZStack(alignment: .top) {
-            if presentation.compactReveal > 0.01 {
-                collapsedBody
-                    .frame(width: metrics.collapsedSize.width, height: metrics.collapsedSize.height)
-                    .opacity(presentation.compactReveal)
-            }
-            if mode != .collapsed, presentation.contentReveal > 0.01 {
-                openIsland
-                    .frame(
-                        width: max(presentation.layoutSize.width, 1),
-                        height: max(presentation.layoutSize.height, 1),
-                        alignment: .top
-                    )
-                    .scaleEffect(contentScale(shapeSize: shapeSize), anchor: .top)
-                    .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
-                    .opacity(presentation.contentReveal)
-            }
+        .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
+        // Report the live (animating) shape size for hit testing. The
+        // view never reads currentSize back, so this does not invalidate
+        // the body per frame.
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            guard abs(size.width - presentation.currentSize.width) > 0.5
+                || abs(size.height - presentation.currentSize.height) > 0.5 else { return }
+            presentation.currentSize = size
+            presentation.onCurrentSizeChange?(size)
         }
+        .animation(islandSpring, value: mode)
+        .animation(islandSpring, value: shapeSize)
+        // Fixed panel: island centred horizontally, flush with the top.
+        // The transparent margin is shadow room only.
+        .frame(width: metrics.panelSize.width, height: metrics.panelSize.height, alignment: .top)
     }
 
-    private func contentScale(shapeSize: CGSize) -> CGFloat {
-        let layout = presentation.layoutSize
-        let widthScale = shapeSize.width / max(layout.width, 1)
-        let heightScale = shapeSize.height / max(layout.height, 1)
-        return min(1, max(0.18, min(widthScale, heightScale)))
-    }
-
-    private func chrome(shapeSize: CGSize) -> some View {
+    private var chrome: some View {
         chromeShape
             .fill(Color.black)
             .frame(width: shapeSize.width, height: shapeSize.height)
+            .shadow(color: .black.opacity(0.35), radius: 18, x: 0, y: 6)
             .allowsHitTesting(false)
     }
 
     private var chromeShape: IslandChromeShape {
         IslandChromeShape(
-            inverseRadius: connected ? NotchMetrics.inverseRadius : 0,
+            inverseRadius: inverseRadius,
             bottomRadius: bottomRadius,
             topRadius: topRadius
         )
     }
 
-    private var connected: Bool { mode != .collapsed }
+    private var inverseRadius: CGFloat {
+        switch mode {
+        case .collapsed:
+            return 0
+        case .hover:
+            // Slight flare into the top edge, so the hover island reads
+            // as connected to the notch rather than a floating pill.
+            return 12
+        case .peek, .alerting, .expanded:
+            return NotchMetrics.inverseRadius
+        }
+    }
 
     private var topRadius: CGFloat {
-        connected ? 0 : metrics.collapsedSize.height / 2
+        mode == .collapsed ? metrics.collapsedSize.height / 2 : 0
     }
 
     private var bottomRadius: CGFloat {
         switch mode {
         case .collapsed:
-            metrics.collapsedSize.height / 2
+            return metrics.collapsedSize.height / 2
+        case .hover:
+            return 18
+        case .peek:
+            return 32
         case .alerting:
-            28
+            return 28
         case .expanded:
-            38
+            return 38
         }
+    }
+
+    // MARK: - Content layers
+
+    /// Every layer stays mounted at its pinned size; only opacity and hit
+    /// testing follow the mode. Incoming content waits a beat for the
+    /// shape to open room for it, outgoing content leaves immediately.
+    private var contentLayers: some View {
+        ZStack(alignment: .top) {
+            compactLayer
+            openLayer(kind: .peek, size: presentation.peekSize)
+            openLayer(kind: .alerting, size: presentation.alertSize)
+            openLayer(kind: .expanded, size: presentation.expandedSize)
+        }
+    }
+
+    private var compactLayer: some View {
+        let active = mode == .collapsed || mode == .hover
+        return collapsedBody
+            .frame(width: metrics.collapsedSize.width, height: metrics.collapsedSize.height)
+            // Hover grows the shape 6pt taller; dropping the wings 3pt
+            // keeps them centred on the notch housing while it breathes.
+            .offset(y: mode == .hover ? 3 : 0)
+            .opacity(active ? 1 : 0)
+            .animation(layerFade(active: active), value: mode)
+            .allowsHitTesting(false)
+    }
+
+    private func openLayer(kind: IslandMode, size: CGSize) -> some View {
+        let active = mode == kind
+        return openIsland(kind: kind)
+            .frame(width: size.width, height: size.height, alignment: .top)
+            .opacity(active ? 1 : 0)
+            .animation(layerFade(active: active), value: mode)
+            .allowsHitTesting(active)
+    }
+
+    private func layerFade(active: Bool) -> Animation {
+        active
+            ? .easeOut(duration: 0.18).delay(0.05)
+            : .easeOut(duration: 0.12)
     }
 
     private var collapsedBody: some View {
@@ -145,34 +209,59 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var openIsland: some View {
-        VStack(alignment: .leading, spacing: mode == .alerting ? 8 : 10) {
-            header
-            if mode == .alerting {
-                alertBody
+    private func openIsland(kind: IslandMode) -> some View {
+        ZStack(alignment: .topLeading) {
+            if kind == .peek {
+                // Whole-peek click target behind the content: rows and
+                // buttons sit above it and keep their own actions.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { onExpand() }
             }
-            if mode == .expanded {
-                expandedBody
+            VStack(alignment: .leading, spacing: kind == .alerting ? 8 : 10) {
+                header(kind: kind)
+                if kind == .peek {
+                    peekBody
+                }
+                if kind == .alerting {
+                    alertBody
+                }
+                if kind == .expanded {
+                    expandedBody
+                }
             }
         }
-        .padding(.horizontal, NotchMetrics.inverseRadius + (mode == .expanded ? 12 : 14))
-        .padding(.top, metrics.hasPhysicalNotch ? metrics.notchHeight + 6 : 12)
+        .padding(.horizontal, NotchMetrics.inverseRadius + (kind == .expanded ? 12 : 14))
+        // Single top inset: below the camera housing, counted once in
+        // the geometry sizes as well, so header and shape agree.
+        .padding(.top, metrics.topInset)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var header: some View {
+    private func header(kind: IslandMode) -> some View {
         HStack(spacing: 8) {
             statusDot
             Text("Atoll")
-                .font(.system(size: mode == .expanded ? 13 : 12, weight: .semibold))
+                .font(.system(size: kind == .expanded ? 13 : 12, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
-            Text(mode == .expanded ? glanceSummary : collapsedTitle)
+            Text(kind == .alerting ? collapsedTitle : glanceSummary)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.62))
                 .lineLimit(1)
-            if mode == .expanded {
+            if kind == .expanded {
+                Button(action: onCollapseToPeek) {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 24, height: 24)
+                        .background(Color.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("收起为一览")
+            }
+            if kind == .peek || kind == .expanded {
                 Button(action: onOpenBoard) {
                     Text("打开看板")
                         .font(.system(size: 11, weight: .semibold))
@@ -184,7 +273,55 @@ struct IslandView: View {
                 .buttonStyle(.plain)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+        // 26pt row: the buttons set the height, and NotchMetrics sizes
+        // the open modes around exactly this.
+        .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+    }
+
+    /// Alcove-style glance: a few priority rows under the notch, nothing
+    /// more. Tapping the empty area (or scrolling down) opens the board;
+    /// rows and buttons keep their own actions.
+    private var peekBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if priorityTasks.isEmpty {
+                Text("还没有任务")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                ForEach(priorityTasks) { task in
+                    Button {
+                        onSelect(task)
+                    } label: {
+                        PeekTaskRow(task: task)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                Text("点击展开看板 · 向下滑动展开")
+                Spacer(minLength: 8)
+                Text("\(store.tasks.count) 个任务")
+                    .monospacedDigit()
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.42))
+            .padding(.horizontal, 2)
+            .frame(minHeight: 16)
+        }
+    }
+
+    /// Review first, then running, then queued — the tasks a glance at the
+    /// notch should surface. Mirrors the row cap in NotchMetrics.peekSize.
+    private var priorityTasks: [BoardTask] {
+        let ordered = [TaskStatus.forReview, .inProgress, .queued]
+            .flatMap { store.tasks(in: $0) }
+        return Array(ordered.prefix(3))
     }
 
     private var alertBody: some View {
@@ -297,6 +434,50 @@ struct IslandView: View {
             return "\(store.tasks.count) 个任务"
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+private struct PeekTaskRow: View {
+    var task: BoardTask
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StatusDot(status: task.status)
+            Text(task.displayNumber)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.5))
+                .monospacedDigit()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let session = task.session {
+                AgentIconView(source: session.source, size: 15)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.35))
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+        }
+    }
+
+    private var subtitle: String {
+        if !task.progress.isEmpty { return task.progress }
+        if let session = task.session { return session.source.title }
+        return task.status.title
     }
 }
 
@@ -414,210 +595,6 @@ private struct IslandTaskCard: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
         }
-    }
-}
-
-/// Progressive backdrop blur around the island rim. The island body stays opaque and sharp.
-final class IslandOuterBlurView: NSView {
-    var inverseRadius: CGFloat = 0
-    var bottomRadius: CGFloat = 0
-    var topRadius: CGFloat = 0
-    var shapeSize: CGSize = .zero
-    var feather: CGFloat = 26
-    var blurRadius: CGFloat = 34
-
-    private var backdrop: CALayer?
-    private let maskLayer = CALayer()
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func apply(mode: IslandMode, metrics: NotchMetrics, panelSize: CGSize) {
-        let connected = mode != .collapsed
-        inverseRadius = connected ? NotchMetrics.inverseRadius : 0
-        topRadius = connected ? 0 : metrics.collapsedSize.height / 2
-        switch mode {
-        case .collapsed:
-            bottomRadius = metrics.collapsedSize.height / 2
-            feather = 26
-            blurRadius = 34
-        case .alerting:
-            bottomRadius = 28
-            feather = 24
-            blurRadius = 32
-        case .expanded:
-            bottomRadius = 38
-            feather = 28
-            blurRadius = 36
-        }
-        shapeSize = metrics.contentSize(fromPanel: panelSize)
-        refreshMask()
-    }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        configure()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        configure()
-    }
-
-    func configure() {
-        wantsLayer = true
-        layer?.masksToBounds = false
-        layer?.backgroundColor = NSColor.clear.cgColor
-        maskLayer.contentsGravity = .resize
-        guard backdrop == nil, let backdropClass = NSClassFromString("CABackdropLayer") as? NSObject.Type else { return }
-        let layer = backdropClass.init() as! CALayer
-        layer.setValue(true, forKey: "windowServerAware")
-        layer.masksToBounds = false
-        self.layer?.addSublayer(layer)
-        backdrop = layer
-    }
-
-    override func layout() {
-        super.layout()
-        backdrop?.frame = bounds
-        maskLayer.frame = bounds
-        refreshMask()
-    }
-
-    func refreshMask() {
-        guard bounds.width > 1, bounds.height > 1, shapeSize.width > 1, shapeSize.height > 1 else { return }
-        guard let backdrop, let mask = makeOuterMask() else { return }
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        backdrop.contentsScale = scale
-        maskLayer.contentsScale = scale
-        maskLayer.frame = bounds
-        maskLayer.contents = mask
-
-        // Uniform backdrop blur, faded by the outer halo mask. The island body is punched out
-        // of the mask and covered by an opaque black fill, so only the surrounding desktop blurs.
-        if let filter = Self.makeFilter("gaussianBlur") {
-            filter.setValue(blurRadius, forKey: "inputRadius")
-            backdrop.filters = [filter]
-            backdrop.mask = maskLayer
-        } else if let filter = Self.makeFilter("variableBlur") {
-            filter.setValue(blurRadius, forKey: "inputRadius")
-            filter.setValue(mask, forKey: "inputMaskImage")
-            filter.setValue(true, forKey: "inputNormalizeEdges")
-            backdrop.filters = [filter]
-            backdrop.mask = nil
-        }
-    }
-
-    private func makeOuterMask() -> CGImage? {
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let pixelWidth = max(Int((bounds.width * scale).rounded()), 1)
-        let pixelHeight = max(Int((bounds.height * scale).rounded()), 1)
-        guard let context = CGContext(
-            data: nil,
-            width: pixelWidth,
-            height: pixelHeight,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-
-        // AppKit / CALayer masks use a bottom-left origin. Keep the island pinned to the top edge.
-        context.scaleBy(x: scale, y: scale)
-        context.clear(CGRect(origin: .zero, size: bounds.size))
-
-        let pad = NotchMetrics.blurPad
-        let islandRect = CGRect(
-            x: pad,
-            y: bounds.height - shapeSize.height,
-            width: shapeSize.width,
-            height: shapeSize.height
-        )
-        guard let path = islandPath(in: islandRect) else { return nil }
-
-        context.setFillColor(NSColor.white.cgColor)
-        context.addPath(path)
-        context.fillPath()
-
-        guard let filled = context.makeImage() else { return nil }
-        let blurred = CIImage(cgImage: filled)
-            .clampedToExtent()
-            .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: feather * scale])
-            .cropped(to: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-        guard let blurredImage = ciContext.createCGImage(blurred, from: blurred.extent) else { return nil }
-
-        guard let punch = CGContext(
-            data: nil,
-            width: pixelWidth,
-            height: pixelHeight,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        punch.draw(blurredImage, in: CGRect(x: 0, y: 0, width: pixelWidth, height: pixelHeight))
-        punch.scaleBy(x: scale, y: scale)
-        // Punch the island body out so the halo only remains outside the opaque black fill.
-        punch.setBlendMode(.destinationOut)
-        punch.setFillColor(NSColor.white.cgColor)
-        punch.addPath(path)
-        punch.fillPath()
-        guard let punched = punch.makeImage() else { return nil }
-        return strengthenHalo(punched)
-    }
-
-    /// Gaussian feathering leaves the rim too faint. Lift mid-alpha so the outer ring
-    /// stays visibly blurred while the far edge still falls off into the desktop.
-    private func strengthenHalo(_ image: CGImage) -> CGImage? {
-        let width = image.width
-        let height = image.height
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let data = context.data else { return nil }
-        let bytes = data.bindMemory(to: UInt8.self, capacity: context.bytesPerRow * height)
-        for y in 0..<height {
-            for x in 0..<width {
-                let index = y * context.bytesPerRow + x * 4
-                let alpha = bytes[index + 3]
-                guard alpha > 0 else { continue }
-                let lifted = pow(Double(alpha) / 255.0, 0.42)
-                let boosted = UInt8(min(255, Int((lifted * 255.0).rounded())))
-                bytes[index] = boosted
-                bytes[index + 1] = boosted
-                bytes[index + 2] = boosted
-                bytes[index + 3] = boosted
-            }
-        }
-        return context.makeImage()
-    }
-
-    private func islandPath(in rect: CGRect) -> CGPath? {
-        let swiftUIRect = CGRect(x: rect.minX, y: 0, width: rect.width, height: rect.height)
-        let path = IslandChromeShape(
-            inverseRadius: inverseRadius,
-            bottomRadius: bottomRadius,
-            topRadius: topRadius
-        ).path(in: swiftUIRect).cgPath
-        var transform = CGAffineTransform(translationX: 0, y: rect.maxY)
-        transform = transform.scaledBy(x: 1, y: -1)
-        return path.copy(using: &transform)
-    }
-
-    private static func makeFilter(_ type: String) -> NSObject? {
-        guard let filterClass = NSClassFromString("CAFilter") else { return nil }
-        let selector = NSSelectorFromString("filterWithType:")
-        guard let method = class_getClassMethod(filterClass, selector) else { return nil }
-        typealias FilterFn = @convention(c) (AnyClass, Selector, NSString) -> AnyObject?
-        let function = unsafeBitCast(method_getImplementation(method), to: FilterFn.self)
-        return function(filterClass, selector, type as NSString) as? NSObject
     }
 }
 

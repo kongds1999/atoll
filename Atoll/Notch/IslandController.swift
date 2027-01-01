@@ -2,20 +2,35 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+/// Owns the island panel and translates pointer input into mode changes.
+///
+/// v2 architecture: the panel is created once at the island's maximum
+/// size (plus shadow room) and never resizes — morphing is entirely
+/// SwiftUI's job. The controller only tracks the pointer against the
+/// island rect (live animated size, written back by the view), flips
+/// modes, and keeps mouse events passing through the transparent part
+/// of the panel.
 @MainActor
 final class IslandController {
     private let store: BoardStore
     private let presentation: IslandPresentation
     private var panel: NSPanel?
     private var hosting: IslandHostingView?
-    private var outerBlur: IslandOuterBlurView?
     private var mouseMonitor: Any?
-    private var localMonitor: Any?
+    private var localMouseMonitor: Any?
+    private var clickMonitor: Any?
+    private var localClickMonitor: Any?
+    private var scrollMonitor: Any?
+    private var localScrollMonitor: Any?
     private var collapseWork: DispatchWorkItem?
     private var alertWork: DispatchWorkItem?
-    private var animator: IslandFrameAnimator?
-    private var targetFrame: CGRect = .zero
+    private var scrollAccumulator: CGFloat = 0
+    private var lastScrollSwitch: CFTimeInterval = 0
     private var restoreExpandedAfterAlert = false
+    private var restoreHoverAfterAlert = false
+    /// When peek was entered, so the click that opened it cannot also be
+    /// read as the peek background tap that expands to the board.
+    private var peekEnteredAt: CFTimeInterval = 0
     private let onOpenBoard: () -> Void
     private let onSelect: (BoardTask) -> Void
 
@@ -28,9 +43,9 @@ final class IslandController {
 
     func start() {
         presentation.metrics = NotchMetrics.current()
-        let frame = currentTargetFrame()
-        targetFrame = frame
+        syncSizes()
 
+        let frame = presentation.metrics.panelFrame()
         let panel = NSPanel(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -44,45 +59,40 @@ final class IslandController {
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = false
-        panel.ignoresMouseEvents = false
-
-        let container = IslandContainerView(frame: CGRect(origin: .zero, size: frame.size))
-        container.wantsLayer = true
-        container.layer?.backgroundColor = NSColor.clear.cgColor
-        container.layer?.masksToBounds = false
-
-        let blur = IslandOuterBlurView(frame: container.bounds)
-        blur.configure()
-        blur.autoresizingMask = [.width, .height]
-        container.addSubview(blur)
+        // Transparent until the pointer is actually on the island.
+        panel.ignoresMouseEvents = true
 
         let hosting = IslandHostingView(rootView: makeView())
         hosting.sizingOptions = []
-        hosting.frame = container.bounds
+        hosting.frame = CGRect(origin: .zero, size: frame.size)
         hosting.autoresizingMask = [.width, .height]
         hosting.wantsLayer = true
         hosting.layer?.masksToBounds = false
         hosting.layer?.backgroundColor = NSColor.clear.cgColor
         hosting.layer?.isOpaque = false
-        container.addSubview(hosting)
-        panel.contentView = container
+        hosting.islandSize = presentation.currentSize
+        panel.contentView = hosting
         panel.orderFrontRegardless()
 
         self.panel = panel
         self.hosting = hosting
-        self.outerBlur = blur
-        self.animator = IslandFrameAnimator(panel: panel) { [weak self] frame in
-            self?.applyPanelFrame(frame)
+
+        // Hit rect and passthrough follow the live shape size, including
+        // morphs under a stationary pointer (no mouseMoved fires then).
+        presentation.onCurrentSizeChange = { [weak self] size in
+            self?.hosting?.islandSize = size
+            self?.updateMousePassthrough()
         }
-        applyPanelFrame(frame)
-        let content = presentation.metrics.contentSize(fromPanel: frame.size)
-        presentation.targetSize = content
-        presentation.retainedSize = content
-        animator?.jump(to: frame)
+
         installMonitors()
+        // If the pointer is already resting on the notch at launch, no
+        // mouseMoved will arrive to say so.
+        handlePointer()
         _ = store.addListener { [weak self] _ in
             Task { @MainActor in
-                self?.syncFrame(animated: true)
+                // Counts move the peek/expanded target sizes; SwiftUI
+                // springs the shape to the new size. Panel untouched.
+                self?.syncSizes()
             }
         }
 
@@ -99,25 +109,31 @@ final class IslandController {
 
     func presentStatusChange() {
         alertWork?.cancel()
-        collapseWork?.cancel()
-        // A later overlapping alert must keep whether the board was already
-        // open. The island is already in the alerting size by then.
+        cancelCollapse()
+        // A later overlapping alert must keep where the island was before
+        // the first one. The island is already in the alerting size by then.
         if presentation.mode != .alerting {
             restoreExpandedAfterAlert = presentation.mode == .expanded
+            restoreHoverAfterAlert = presentation.mode == .hover
         }
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            // Reopen an already expanded board only while the pointer is over
-            // the board as it stands now. A collapsed island stays shut unless
-            // the pointer is actually on the island.
-            let reopen = IslandAlertRestore.shouldExpand(
+            // Land where the pointer says: back to the full board if it was
+            // open and the pointer is still over it, back to the hover
+            // breath if the alert interrupted a hover and the pointer is
+            // still resting there (an alert should not promote a hover
+            // into a peek the user never asked for), to the peek glance if
+            // the pointer is simply resting on the island, else shut.
+            let restored = IslandAlertRestore.restoreMode(
                 wasExpanded: self.restoreExpandedAfterAlert,
-                pointerOverLiveIsland: self.pointerIsOverIsland(),
-                pointerOverRestoreRect: self.expandedHoverRect().contains(NSEvent.mouseLocation)
+                wasHovering: self.restoreHoverAfterAlert,
+                pointerOverLiveIsland: self.liveIslandRect().contains(NSEvent.mouseLocation),
+                pointerOverRestoreRect: self.expandedRect().contains(NSEvent.mouseLocation)
             )
             self.restoreExpandedAfterAlert = false
-            self.setMode(reopen ? .expanded : .collapsed)
+            self.restoreHoverAfterAlert = false
+            self.setMode(restored)
         }
         alertWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.2, execute: work)
@@ -128,68 +144,106 @@ final class IslandController {
             store: store,
             presentation: presentation,
             onOpenBoard: onOpenBoard,
-            onSelect: onSelect
+            onSelect: onSelect,
+            onExpand: { [weak self] in
+                guard let self, self.presentation.mode == .peek else { return }
+                // The click that opened peek must not double as the
+                // background tap that expands it.
+                guard CACurrentMediaTime() - self.peekEnteredAt > 0.3 else { return }
+                self.cancelCollapse()
+                self.setMode(.expanded)
+            },
+            onCollapseToPeek: { [weak self] in
+                guard let self, self.presentation.mode == .expanded else { return }
+                self.setMode(.peek)
+            }
         )
     }
 
+    /// Screen parameters changed: the one moment the fixed panel moves,
+    /// instantly and without animation.
     private func reposition() {
         presentation.metrics = NotchMetrics.current()
-        syncFrame(animated: false)
+        panel?.setFrame(presentation.metrics.panelFrame(), display: true)
+        syncSizes()
+        updateMousePassthrough()
     }
 
     private func setMode(_ mode: IslandMode) {
         guard presentation.mode != mode else { return }
-        if mode != .collapsed {
-            presentation.retainedMode = mode
-        }
         presentation.mode = mode
-        syncFrame(animated: true)
-    }
-
-    private func syncFrame(animated: Bool) {
-        let frame = currentTargetFrame()
-        targetFrame = frame
-        let content = presentation.metrics.contentSize(fromPanel: frame.size)
-        presentation.targetSize = content
-        if presentation.mode != .collapsed {
-            presentation.retainedSize = content
+        if mode == .peek {
+            peekEnteredAt = CACurrentMediaTime()
         }
-        if animated {
-            animator?.animate(to: frame)
-        } else {
-            animator?.jump(to: frame)
-        }
-    }
-
-    private func applyPanelFrame(_ frame: CGRect) {
-        presentation.panelSize = presentation.metrics.contentSize(fromPanel: frame.size)
-        hosting?.interactiveRect = interactiveRect(for: frame.size)
-        outerBlur?.apply(mode: presentation.layoutMode, metrics: presentation.metrics, panelSize: frame.size)
+        scrollAccumulator = 0
+        syncSizes()
         updateMousePassthrough()
     }
 
-    private func currentTargetFrame() -> CGRect {
+    /// Recompute the pinned layer sizes and the current mode's target
+    /// from store counts. Cheap arithmetic; safe on every store change.
+    private func syncSizes() {
+        let metrics = presentation.metrics
         let openColumns = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }
         let emptyColumns = TaskStatus.boardOrder.count - openColumns.count
         let tallestColumn = openColumns.map { store.count(in: $0) }.max() ?? 0
-        return presentation.metrics.panelFrame(
-            expanded: presentation.mode == .expanded,
-            alerting: presentation.mode == .alerting,
+        let priorityCount = store.count(in: .forReview)
+            + store.count(in: .inProgress)
+            + store.count(in: .queued)
+
+        presentation.peekSize = metrics.peekSize(rows: min(priorityCount, 3))
+        presentation.alertSize = metrics.alertSize
+        presentation.expandedSize = metrics.expandedSize(
             tallestColumn: tallestColumn,
             openColumns: openColumns.count,
             emptyColumns: emptyColumns
         )
+        presentation.targetSize = presentation.size(for: presentation.mode)
     }
 
-    private func interactiveRect(for size: CGSize) -> CGRect {
-        let pad = NotchMetrics.blurPad
-        return CGRect(
-            x: pad,
-            y: 0,
-            width: max(size.width - pad * 2, 0),
-            height: max(size.height - pad, 0)
-        )
+    // MARK: - Island rects (screen coordinates, AppKit bottom-left origin)
+
+    /// Where the shape visually is right now, mid-morph included.
+    private func liveIslandRect() -> CGRect {
+        guard let panel else { return .zero }
+        return presentation.metrics.islandRect(inPanel: panel.frame, size: presentation.currentSize)
     }
+
+    /// Where the shape is headed for the current mode.
+    private func targetIslandRect() -> CGRect {
+        guard let panel else { return .zero }
+        return presentation.metrics.islandRect(inPanel: panel.frame, size: presentation.targetSize)
+    }
+
+    /// The expanded board's rect, for alert restore.
+    private func expandedRect() -> CGRect {
+        guard let panel else { return .zero }
+        return presentation.metrics.islandRect(inPanel: panel.frame, size: presentation.expandedSize)
+            .insetBy(dx: -8, dy: -6)
+    }
+
+    /// Pointer-in-island test with hysteresis. The live and target rects
+    /// are unioned so a morph under the pointer never drops it, and the
+    /// rect is grown a little so resting near the rim does not flicker.
+    /// The collapsed trigger stays tight so it does not eat menu-bar
+    /// travel; hover gets a wider margin so the breath does not stutter
+    /// at its edge.
+    private func pointerIsOverIsland() -> Bool {
+        let inset: (dx: CGFloat, dy: CGFloat)
+        switch presentation.mode {
+        case .collapsed:
+            inset = (dx: -6, dy: -3)
+        case .hover:
+            inset = (dx: -10, dy: -8)
+        case .peek, .alerting, .expanded:
+            inset = (dx: -16, dy: -12)
+        }
+        return liveIslandRect().union(targetIslandRect())
+            .insetBy(dx: inset.dx, dy: inset.dy)
+            .contains(NSEvent.mouseLocation)
+    }
+
+    // MARK: - Monitors
 
     private func installMonitors() {
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in
@@ -197,209 +251,269 @@ final class IslandController {
                 self?.handlePointer()
             }
         }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
             Task { @MainActor in
                 self?.handlePointer()
             }
             return event
         }
-    }
-
-    private func pointerIsOverIsland() -> Bool {
-        guard let panel else { return false }
-        let live = presentation.metrics.islandRect(inPanel: panel.frame)
-        let target = presentation.metrics.islandRect(inPanel: targetFrame)
-        return live.union(target).insetBy(dx: -8, dy: -6).contains(NSEvent.mouseLocation)
-    }
-
-    private func expandedHoverRect() -> CGRect {
-        let openColumns = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }
-        let emptyColumns = TaskStatus.boardOrder.count - openColumns.count
-        let tallestColumn = openColumns.map { store.count(in: $0) }.max() ?? 0
-        let frame = presentation.metrics.panelFrame(
-            expanded: true,
-            alerting: false,
-            tallestColumn: tallestColumn,
-            openColumns: openColumns.count,
-            emptyColumns: emptyColumns
-        )
-        return presentation.metrics.islandRect(inPanel: frame).insetBy(dx: -8, dy: -6)
-    }
-
-    private func scheduleCollapse() {
-        collapseWork?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            self?.setMode(.collapsed)
+        // Clicking the collapsed/hover island opens peek. A monitor (not
+        // a SwiftUI gesture) because the compact layer is hit-test
+        // transparent and the panel may still be ignoring mouse events
+        // in the instant after the pointer arrives.
+        clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] _ in
+            Task { @MainActor in
+                self?.handleClick()
+            }
         }
-        collapseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: work)
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
+            Task { @MainActor in
+                self?.handleClick()
+            }
+            return event
+        }
+        scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.scrollWheel]) { [weak self] event in
+            // Capture the values, not the event, across the actor hop.
+            let deltaY = event.scrollingDeltaY
+            let inverted = event.isDirectionInvertedFromDevice
+            let precise = event.hasPreciseScrollingDeltas
+            let momentum = event.momentumPhase != []
+            let ended = event.phase == .ended || event.phase == .cancelled
+            Task { @MainActor in
+                self?.handleScroll(
+                    deltaY: deltaY,
+                    directionInverted: inverted,
+                    precise: precise,
+                    momentum: momentum,
+                    ended: ended
+                )
+            }
+        }
+        localScrollMonitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel]) { [weak self] event in
+            let deltaY = event.scrollingDeltaY
+            let inverted = event.isDirectionInvertedFromDevice
+            let precise = event.hasPreciseScrollingDeltas
+            let momentum = event.momentumPhase != []
+            let ended = event.phase == .ended || event.phase == .cancelled
+            Task { @MainActor in
+                self?.handleScroll(
+                    deltaY: deltaY,
+                    directionInverted: inverted,
+                    precise: precise,
+                    momentum: momentum,
+                    ended: ended
+                )
+            }
+            return event
+        }
     }
 
     private func handlePointer() {
         guard panel != nil else { return }
-        if pointerIsOverIsland() {
-            collapseWork?.cancel()
-            // Keep the create/complete banner up even if the pointer is already
-            // over the island. Hover can still open the board after the alert.
-            if presentation.mode == .alerting {
-                updateMousePassthrough()
-                return
+        let over = pointerIsOverIsland()
+        switch presentation.mode {
+        case .collapsed:
+            // No dwell: hover is only a breath, cheap to enter and leave,
+            // so it answers the pointer immediately like Alcove's.
+            if over {
+                setMode(.hover)
             }
-            alertWork?.cancel()
-            if presentation.mode != .expanded {
-                setMode(.expanded)
+        case .hover:
+            if !over {
+                setMode(.collapsed)
             }
-        } else if presentation.mode == .expanded {
-            scheduleCollapse()
+        case .peek, .expanded:
+            if over {
+                cancelCollapse()
+            } else {
+                scheduleCollapse()
+            }
+        case .alerting:
+            // Keep the banner up even if the pointer is on the island.
+            // Where it lands afterwards is decided by the alert's own
+            // timer, from the pointer position then.
+            break
         }
         updateMousePassthrough()
     }
 
-    /// The blur margin is part of the panel, and hit testing alone still leaves
-    /// that window in front of the apps underneath. Ignore mouse events unless
-    /// the pointer is on the island itself.
+    private func handleClick() {
+        guard presentation.mode == .collapsed || presentation.mode == .hover else { return }
+        guard pointerIsOverIsland() else { return }
+        cancelCollapse()
+        setMode(.peek)
+    }
+
+    /// Pull down to open a step, push up to step back, Alcove-style:
+    /// hover → peek → expanded, and back from expanded to peek.
+    ///
+    /// Sign convention: with natural scrolling on
+    /// (`isDirectionInvertedFromDevice`), fingers moving down report a
+    /// positive `scrollingDeltaY`; with it off, a downward wheel/finger
+    /// motion reports negative. Normalising by the inversion flag gives a
+    /// gesture delta where positive always means "fingers/wheel moved
+    /// down" — the pull that opens — regardless of the system setting.
+    private func handleScroll(
+        deltaY: CGFloat,
+        directionInverted: Bool,
+        precise: Bool,
+        momentum: Bool,
+        ended: Bool
+    ) {
+        if ended {
+            scrollAccumulator = 0
+            return
+        }
+        guard presentation.mode == .hover
+            || presentation.mode == .peek
+            || presentation.mode == .expanded else { return }
+        guard pointerIsOverIsland() else {
+            scrollAccumulator = 0
+            return
+        }
+        // In the expanded board, column scrolling belongs to the columns.
+        // Only a swipe on the notch strip at the top steps back to peek,
+        // the way Alcove's gesture lives on the notch itself. Hover and
+        // peek have no scrollable content, so the whole island accepts
+        // the pull.
+        if presentation.mode == .expanded {
+            guard NSEvent.mouseLocation.y >= liveIslandRect().maxY - 72 else {
+                scrollAccumulator = 0
+                return
+            }
+        }
+        // Inertia after a flick must not immediately undo the switch.
+        guard !momentum else { return }
+        let now = CACurrentMediaTime()
+        guard now - lastScrollSwitch > 0.6 else {
+            scrollAccumulator = 0
+            return
+        }
+        var gestureDelta = directionInverted ? deltaY : -deltaY
+        if !precise {
+            // A mouse wheel notch reports about one line; scale it into the
+            // same range as trackpad point deltas.
+            gestureDelta *= 12
+        }
+        if scrollAccumulator != 0, (scrollAccumulator > 0) != (gestureDelta > 0) {
+            scrollAccumulator = gestureDelta
+        } else {
+            scrollAccumulator += gestureDelta
+        }
+        switch presentation.mode {
+        case .hover where scrollAccumulator >= 24:
+            lastScrollSwitch = now
+            cancelCollapse()
+            setMode(.peek)
+        case .peek where scrollAccumulator >= 24:
+            lastScrollSwitch = now
+            cancelCollapse()
+            setMode(.expanded)
+        case .expanded where scrollAccumulator <= -36:
+            lastScrollSwitch = now
+            setMode(.peek)
+        default:
+            break
+        }
+    }
+
+    private func cancelCollapse() {
+        collapseWork?.cancel()
+        collapseWork = nil
+    }
+
+    private func scheduleCollapse() {
+        guard collapseWork == nil else { return }
+        // The full board gets a longer grace period than the peek: leaving
+        // it is more likely to be a reach for something nearby.
+        let delay: TimeInterval = presentation.mode == .expanded ? 0.45 : 0.35
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.collapseWork = nil
+            guard self.presentation.mode == .peek || self.presentation.mode == .expanded else { return }
+            guard !self.pointerIsOverIsland() else { return }
+            self.setMode(.collapsed)
+        }
+        collapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Most of the fixed panel is transparent shadow room. Ignore mouse
+    /// events unless the pointer is on the island, so clicks land on the
+    /// apps underneath. The live∪target rect is used (not just the live
+    /// shape) so a morph growing over a stationary pointer enables
+    /// events before it arrives — peek buttons must be clickable the
+    /// moment they fade in. The hosting view's hit test still restricts
+    /// actual hits to the live shape.
     private func updateMousePassthrough() {
         guard let panel else { return }
-        let islandFrame = presentation.metrics.islandRect(inPanel: panel.frame)
-        panel.ignoresMouseEvents = !islandFrame.contains(NSEvent.mouseLocation)
-    }
-}
-
-final class IslandContainerView: NSView {
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        let hit = super.hitTest(point)
-        // Transparent blur margins must not eat clicks meant for windows underneath.
-        return hit === self ? nil : hit
+        let rect = liveIslandRect().union(targetIslandRect()).insetBy(dx: -2, dy: -2)
+        let ignores = !rect.contains(NSEvent.mouseLocation)
+        if panel.ignoresMouseEvents != ignores {
+            panel.ignoresMouseEvents = ignores
+        }
     }
 }
 
 enum IslandAlertRestore {
-    /// Collapsed islands expand only from a real hover. An island that was
-    /// already open may reopen from the board bounds after the alert.
+    /// After an alert: a board that was open reopens only while the
+    /// pointer is over where it stood; an interrupted hover returns to
+    /// hover while the pointer still rests on the island; otherwise a
+    /// pointer resting on the island gets the peek glance, and no
+    /// pointer means fully shut.
+    static func restoreMode(
+        wasExpanded: Bool,
+        wasHovering: Bool = false,
+        pointerOverLiveIsland: Bool,
+        pointerOverRestoreRect: Bool
+    ) -> IslandMode {
+        if wasExpanded, pointerOverRestoreRect || pointerOverLiveIsland {
+            return .expanded
+        }
+        if wasHovering {
+            return pointerOverLiveIsland ? .hover : .collapsed
+        }
+        return pointerOverLiveIsland ? .peek : .collapsed
+    }
+
+    /// Whether the island stays open at all after the alert (peek and
+    /// hover count).
     static func shouldExpand(
         wasExpanded: Bool,
         pointerOverLiveIsland: Bool,
         pointerOverRestoreRect: Bool
     ) -> Bool {
-        if wasExpanded {
-            return pointerOverRestoreRect || pointerOverLiveIsland
-        }
-        return pointerOverLiveIsland
+        restoreMode(
+            wasExpanded: wasExpanded,
+            pointerOverLiveIsland: pointerOverLiveIsland,
+            pointerOverRestoreRect: pointerOverRestoreRect
+        ) != .collapsed
     }
 }
 
 final class IslandHostingView: NSHostingView<IslandView> {
-    var interactiveRect: CGRect = .zero
+    /// Live island shape size, fed by the view's geometry reports via the
+    /// controller. The island is top-centred in the panel, so this plus
+    /// the view bounds fully determines the hit rect.
+    var islandSize: CGSize = .zero
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        // hitTest receives the point in the unflipped container. Convert into this
-        // flipped hosting view so the island, pinned to the top, stays clickable.
+        // hitTest receives the point in the unflipped superview space.
+        // Convert into this flipped hosting view, where the island hangs
+        // from y = 0. Only the live shape is hittable — the transparent
+        // shadow margin must not eat clicks meant for windows underneath.
+        // Using the live (animating) size means the clickable area
+        // follows the visual shape through a morph.
         let local = convert(point, from: superview)
-        guard interactiveRect.contains(local) else { return nil }
+        let rect = CGRect(
+            x: (bounds.width - islandSize.width) / 2,
+            y: 0,
+            width: islandSize.width,
+            height: islandSize.height
+        )
+        guard rect.contains(local) else { return nil }
         return super.hitTest(point)
-    }
-}
-
-@MainActor
-private final class IslandFrameAnimator: NSObject {
-    private weak var panel: NSPanel?
-    private let onFrame: (CGRect) -> Void
-    private var displayLink: CADisplayLink?
-    private var current = CGRect.zero
-    private var target = CGRect.zero
-    private var sizeVelocity = CGVector(dx: 0, dy: 0)
-    private var lastTick = CACurrentMediaTime()
-
-    init(panel: NSPanel, onFrame: @escaping (CGRect) -> Void) {
-        self.panel = panel
-        self.onFrame = onFrame
-        self.current = panel.frame
-        self.target = panel.frame
-        super.init()
-    }
-
-    func jump(to frame: CGRect) {
-        stop()
-        current = frame
-        target = frame
-        sizeVelocity = .zero
-        apply(frame)
-    }
-
-    func animate(to frame: CGRect) {
-        target = frame
-        if current == .zero {
-            current = panel?.frame ?? frame
-        }
-        start()
-    }
-
-    private func start() {
-        guard displayLink == nil, let panel else { return }
-        lastTick = CACurrentMediaTime()
-        let link = panel.displayLink(target: self, selector: #selector(step(_:)))
-        link.add(to: .main, forMode: .common)
-        displayLink = link
-    }
-
-    private func stop() {
-        displayLink?.invalidate()
-        displayLink = nil
-    }
-
-    @objc private func step(_ link: CADisplayLink) {
-        tick()
-    }
-
-    private func tick() {
-        let now = CACurrentMediaTime()
-        let dt = min(max(now - lastTick, 1.0 / 120.0), 1.0 / 30.0)
-        lastTick = now
-
-        current.size.width = spring(current.size.width, target.size.width, velocity: &sizeVelocity.dx, dt: dt)
-        current.size.height = spring(current.size.height, target.size.height, velocity: &sizeVelocity.dy, dt: dt)
-        // Keep the top edge pinned to the notch while the panel grows and shrinks.
-        current.origin.x = target.midX - current.size.width / 2
-        current.origin.y = target.maxY - current.size.height
-
-        if settled {
-            current = target
-            sizeVelocity = .zero
-            apply(current)
-            stop()
-            return
-        }
-        apply(current)
-    }
-
-    private var settled: Bool {
-        abs(current.origin.x - target.origin.x) < 0.35
-            && abs(current.origin.y - target.origin.y) < 0.35
-            && abs(current.size.width - target.size.width) < 0.35
-            && abs(current.size.height - target.size.height) < 0.35
-            && abs(sizeVelocity.dx) < 8
-            && abs(sizeVelocity.dy) < 8
-    }
-
-    private func spring(_ value: CGFloat, _ target: CGFloat, velocity: inout CGFloat, dt: CGFloat) -> CGFloat {
-        let response: CGFloat = 0.42
-        let damping: CGFloat = 0.88
-        let omega = 2 * .pi / response
-        let stiffness = omega * omega
-        let dampingCoeff = 2 * damping * omega
-        let acceleration = -stiffness * (value - target) - dampingCoeff * velocity
-        velocity += acceleration * dt
-        return value + velocity * dt
-    }
-
-    private func apply(_ frame: CGRect) {
-        panel?.setFrame(frame, display: true)
-        if let content = panel?.contentView {
-            content.frame = CGRect(origin: .zero, size: frame.size)
-            content.subviews.forEach { $0.frame = content.bounds }
-        }
-        onFrame(frame)
     }
 }
