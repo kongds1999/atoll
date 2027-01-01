@@ -189,12 +189,12 @@ struct IslandView: View {
         // No background tap target: peek is the island's only page, so
         // tapping empty space does nothing — rows and the open-board
         // button are the actions, swipe up or leaving dismisses.
-        VStack(alignment: .leading, spacing: kind == .alerting ? 8 : 10) {
-            header(kind: kind)
+        VStack(alignment: .leading, spacing: kind == .alerting ? 8 : NotchMetrics.peekSpacing) {
             if kind == .peek {
+                peekHeader
                 peekBody
-            }
-            if kind == .alerting {
+            } else {
+                alertHeader
                 alertBody
             }
         }
@@ -206,76 +206,102 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private func header(kind: IslandMode) -> some View {
+    private var alertHeader: some View {
         HStack(spacing: 8) {
             statusDot
             Text("Atoll")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
-            Text(kind == .alerting ? alertSummary : glanceSummary)
+            Text(alertSummary)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.62))
                 .lineLimit(1)
-            if kind == .peek {
-                Button(action: onOpenBoard) {
-                    Text("打开看板")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(Color.white.opacity(0.12), in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
         }
-        // 26pt row: the buttons set the height, and NotchMetrics sizes
-        // the open modes around exactly this.
         .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
     }
 
-    /// Alcove-style glance: a few priority rows under the notch, nothing
-    /// more. This is the island's only page; rows open tasks in the main
-    /// window and the header button opens the board there.
+    private var peekHeader: some View {
+        HStack(spacing: 8) {
+            Text("Atoll")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+            Text(glanceSummary)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.62))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button(action: onOpenBoard) {
+                HStack(spacing: 3) {
+                    Text("打开看板")
+                    Image(systemName: "arrow.up.right")
+                        .font(.system(size: 9, weight: .semibold))
+                }
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.92))
+                .padding(.horizontal, 8)
+                .frame(height: 22)
+                .background(Color.white.opacity(0.12), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(height: NotchMetrics.peekHeaderHeight)
+    }
+
     private var peekBody: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if priorityTasks.isEmpty {
-                Text("还没有任务")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            } else {
-                ForEach(priorityTasks) { task in
-                    Button {
-                        onSelect(task)
-                    } label: {
-                        PeekTaskRow(task: task)
-                            .contentShape(Rectangle())
+        let tasks = priorityTasks
+        return VStack(spacing: NotchMetrics.peekSpacing) {
+            VStack(spacing: 0) {
+                if tasks.isEmpty {
+                    Text(store.tasks.isEmpty ? "还没有任务" : "暂无待处理任务")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: NotchMetrics.peekRowHeight)
+                } else {
+                    ForEach(tasks) { task in
+                        Button {
+                            onSelect(task)
+                        } label: {
+                            PeekTaskRow(task: task)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .overlay(alignment: .bottom) {
+                            if task.id != tasks.last?.id {
+                                Color.white.opacity(0.16)
+                                    .frame(height: 0.5)
+                                    .padding(.horizontal, 10)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            HStack(spacing: 6) {
-                Image(systemName: "chevron.up")
-                    .font(.system(size: 9, weight: .semibold))
-                Text("点击任务打开 · 上滑或离开收起")
-                Spacer(minLength: 8)
-                Text("\(store.tasks.count) 个任务")
+            .background(Color.white.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+            HStack {
+                Text("共 \(store.tasks.count) 个任务")
                     .monospacedDigit()
+                Spacer()
+                Text("上滑收起")
             }
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.white.opacity(0.42))
             .padding(.horizontal, 2)
-            .frame(minHeight: 16)
+            .frame(height: NotchMetrics.peekFooterHeight)
         }
     }
 
     /// Review first, then running, then queued — the tasks a glance at the
     /// notch should surface. Mirrors the row cap in NotchMetrics.peekSize.
+    private let peekOrder: [TaskStatus] = [.forReview, .inProgress, .queued]
+
     private var priorityTasks: [BoardTask] {
-        let ordered = [TaskStatus.forReview, .inProgress, .queued]
+        let ordered = peekOrder
             .flatMap { store.tasks(in: $0) }
         return Array(ordered.prefix(3))
     }
@@ -346,15 +372,9 @@ struct IslandView: View {
     }
 
     private var glanceSummary: String {
-        var parts: [String] = []
-        if store.count(in: .inProgress) > 0 {
-            parts.append("\(store.count(in: .inProgress)) 进行中")
-        }
-        if store.count(in: .forReview) > 0 {
-            parts.append("\(store.count(in: .forReview)) 待审阅")
-        }
-        if store.count(in: .queued) > 0 {
-            parts.append("\(store.count(in: .queued)) 排队")
+        let parts = peekOrder.compactMap { status -> String? in
+            let count = store.count(in: status)
+            return count > 0 ? "\(count) \(status.subtitle)" : nil
         }
         if parts.isEmpty {
             return "\(store.tasks.count) 个任务"
@@ -365,45 +385,49 @@ struct IslandView: View {
 
 private struct PeekTaskRow: View {
     var task: BoardTask
+    @State private var hovering = false
 
     var body: some View {
         HStack(spacing: 8) {
             StatusDot(status: task.status)
-            Text(task.displayNumber)
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
-                .monospacedDigit()
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.55))
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
-            if let session = task.session {
-                AgentIconView(source: session.source, size: 15)
+            Text(task.displayNumber)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.5))
+                .monospacedDigit()
+                .fixedSize()
+            ZStack {
+                if let session = task.session {
+                    AgentIconView(source: session.source, size: 15)
+                }
             }
+            .frame(width: 15, height: 15)
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.35))
+                .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.35))
         }
         .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: NotchMetrics.peekRowHeight)
+        .background(Color.white.opacity(hovering ? 0.08 : 0))
+        .onHover { hovering = $0 }
     }
 
     private var subtitle: String {
-        if !task.progress.isEmpty { return task.progress }
-        if let session = task.session { return session.source.title }
-        return task.status.title
+        if !task.progress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return task.progress
+        }
+        return task.status == .done ? "已完成" : task.status.subtitle
     }
 }
 

@@ -90,6 +90,11 @@ struct NotchMetrics: Equatable {
         )
     }
 
+    static let peekHeaderHeight: CGFloat = 26
+    static let peekRowHeight: CGFloat = 46
+    static let peekSpacing: CGFloat = 8
+    static let peekFooterHeight: CGFloat = 16
+
     /// Compact glance anchored to the notch. Width stays in the same class
     /// as an alert (about 500pt, never past screen width - 48); height is
     /// derived from the visible priority rows (0 rows still reserves one
@@ -97,12 +102,8 @@ struct NotchMetrics: Equatable {
     func peekSize(rows: Int) -> CGSize {
         let width = min(468 + Self.inverseRadius * 2, screenFrame.width - 48)
         let visibleRows = CGFloat(min(max(rows, 1), 3))
-        // topInset + header 26 (the open-board button sets the height)
-        // + gap 10 + rows (38 each, 6 apart) + gap 10 + footer 16
-        // + bottom pad 12.
-        let height = topInset + 26 + 10
-            + visibleRows * 38 + (visibleRows - 1) * 6
-            + 10 + 16 + 12
+        let height = topInset + Self.peekHeaderHeight + Self.peekSpacing * 2
+            + visibleRows * Self.peekRowHeight + Self.peekFooterHeight + 12
         return CGSize(width: width, height: height)
     }
 
