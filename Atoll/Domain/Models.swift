@@ -74,7 +74,7 @@ enum SessionSource: String, Codable, CaseIterable, Sendable, Identifiable {
             return .grokBuild
         case "claude-code", "claudecode", "anthropic":
             return .claude
-        case "openai", "openai-codex", "chatgpt", "codex-cli":
+        case "openai", "openai-codex", "chatgpt", "codex-cli", "codex-cli-rs", "codex-mcp-client":
             return .codex
         case "gemini-cli", "google", "google-gemini":
             return .gemini
@@ -211,6 +211,7 @@ struct TaskPatch: Codable, Sendable {
     var progress: String?
     var status: TaskStatus?
     var session: AgentSession?
+    var sessionIfUnbound: AgentSession?
     var clearSession: Bool?
 }
 

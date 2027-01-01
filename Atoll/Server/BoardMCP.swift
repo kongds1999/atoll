@@ -3,6 +3,13 @@ import Foundation
 enum BoardMCP {
     static let protocolVersion = "2025-03-26"
     static let supportedVersions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
+    private static let workflow = """
+    执行任务时自动更新对应任务的状态和进度，无需等待用户提醒。开始和每次实质推进时用 in_progress，进入待审阅时用 for_review，实际完成时用 done，每次用一句话填写 progress。
+    """
+    private static let instructions = """
+    Atoll 是本机任务看板。先用 list_tasks 或 get_task 确认任务，仅在没有对应任务时用 create_task 创建。
+    \(workflow) 后续用 update_task 更新同一编号。若未自动绑定且知道真实会话 ID，主动传 session_id 和 session_source，切勿编造。
+    """
 
     @MainActor
     static func handle(_ body: Data, store: BoardStore) -> (status: Int, data: Data?) {
@@ -37,7 +44,7 @@ enum BoardMCP {
                 "protocolVersion": version,
                 "capabilities": ["tools": ["listChanged": false]],
                 "serverInfo": ["name": "atoll", "version": "1.1.0"],
-                "instructions": "Atoll 是本机任务看板。先打开 Atoll 应用，再用这些工具创建任务、绑定会话并更新状态。"
+                "instructions": instructions
             ]
         case "ping":
             return [String: Any]()
@@ -50,7 +57,8 @@ enum BoardMCP {
                 throw MCPFailure(code: -32602, message: "未知工具 \(name)")
             }
             do {
-                return try call(name: name, arguments: arguments, store: store)
+                let identity = AgentIdentity.from(metadata: params["_meta"] as? [String: Any] ?? [:])
+                return try call(name: name, arguments: arguments, identity: identity, store: store)
             } catch {
                 return errorResult(error)
             }
@@ -60,7 +68,7 @@ enum BoardMCP {
     }
 
     @MainActor
-    private static func call(name: String, arguments: [String: Any], store: BoardStore) throws -> [String: Any] {
+    private static func call(name: String, arguments: [String: Any], identity: AgentIdentity?, store: BoardStore) throws -> [String: Any] {
         switch name {
         case "list_tasks":
             let status = try optionalStatus(arguments["status"])
@@ -75,7 +83,7 @@ enum BoardMCP {
                 detail: arguments["detail"] as? String,
                 progress: arguments["progress"] as? String,
                 status: try optionalStatus(arguments["status"]) ?? .queued,
-                session: try sessionValue(arguments)
+                session: sessionValue(arguments, fallback: identity)
             )
             return textResult(try store.create(draft))
         case "update_task":
@@ -85,7 +93,7 @@ enum BoardMCP {
                 detail: arguments["detail"] as? String,
                 progress: arguments["progress"] as? String,
                 status: try optionalStatus(arguments["status"]),
-                session: try sessionValue(arguments, existing: task.session),
+                session: sessionValue(arguments, existing: task.session, fallback: identity),
                 clearSession: arguments["clear_session"] as? Bool
             )
             return textResult(try store.update(id: task.id, patch: patch))
@@ -94,10 +102,15 @@ enum BoardMCP {
             guard let status = try optionalStatus(arguments["status"]) else {
                 throw MCPFailure(code: -32602, message: "move_task 需要 status")
             }
-            return textResult(try store.move(id: task.id, to: status))
+            let patch = TaskPatch(
+                progress: arguments["progress"] as? String,
+                status: status,
+                session: sessionValue(arguments, existing: task.session, fallback: identity)
+            )
+            return textResult(try store.update(id: task.id, patch: patch))
         case "bind_session":
             let task = try store.task(number: try intValue(arguments["number"], name: "number"))
-            guard let session = try sessionValue(arguments, existing: task.session, required: true) else {
+            guard let session = sessionValue(arguments, existing: task.session, manualBinding: true) else {
                 throw MCPFailure(code: -32602, message: "bind_session 需要 session_id")
             }
             return textResult(try store.update(id: task.id, patch: TaskPatch(session: session)))
@@ -112,13 +125,13 @@ enum BoardMCP {
 
     private static var tools: [[String: Any]] {
         [
-            tool("list_tasks", "列出看板上的任务。可按状态筛选。", [
+            tool("list_tasks", "执行前查找对应任务，复用已有编号自动更新进度和状态。可按状态筛选。", [
                 "status": statusProperty
             ]),
             tool("get_task", "按编号读取一个任务，包含会话绑定。", [
                 "number": ["type": "integer", "description": "任务编号，例如 1 表示 #001"]
             ], required: ["number"]),
-            tool("create_task", "创建任务。可同时绑定 agent 会话。", [
+            tool("create_task", "仅在没有对应任务时创建，自动绑定可识别的会话。" + workflow, [
                 "title": ["type": "string", "description": "任务标题"],
                 "progress": ["type": "string", "description": "一句话进度"],
                 "detail": ["type": "string", "description": "备注"],
@@ -129,10 +142,10 @@ enum BoardMCP {
                 "session_url": ["type": "string"],
                 "session_status": ["type": "string"]
             ], required: ["title"]),
-            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略或传 null 的会话字段会保留原值。", [
+            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略或传 null 的会话字段会保留原值。手动换绑请用 bind_session。" + workflow, [
                 "number": ["type": "integer"],
                 "title": ["type": "string"],
-                "progress": ["type": "string"],
+                "progress": ["type": "string", "description": "一句话进度"],
                 "detail": ["type": "string"],
                 "status": statusProperty,
                 "session_id": ["type": "string"],
@@ -142,11 +155,14 @@ enum BoardMCP {
                 "session_status": ["type": "string"],
                 "clear_session": ["type": "boolean", "description": "为 true 时取消会话绑定"]
             ], required: ["number"]),
-            tool("move_task", "把任务移到另一个状态。", [
+            tool("move_task", "切换任务状态，同时写入一句话进度。" + workflow, [
                 "number": ["type": "integer"],
+                "progress": ["type": "string", "description": "一句话进度"],
+                "session_id": ["type": "string"],
+                "session_source": sourceProperty,
                 "status": statusProperty
             ], required: ["number", "status"]),
-            tool("bind_session", "把任务绑定到一个 agent 会话。", [
+            tool("bind_session", "手动绑定或更换任务的 agent 会话。", [
                 "number": ["type": "integer"],
                 "session_id": ["type": "string"],
                 "session_title": ["type": "string"],
@@ -230,34 +246,35 @@ enum BoardMCP {
         return status
     }
 
-    private static let sessionKeys = ["session_id", "session_title", "session_source", "session_url", "session_status"]
+    private static let sessionMetadataKeys = ["session_title", "session_source", "session_url", "session_status"]
 
-    private static func sessionValue(_ arguments: [String: Any], existing: AgentSession? = nil, required: Bool = false) throws -> AgentSession? {
-        let hasSessionFields = sessionKeys.contains { provided(arguments[$0]) != nil }
-        guard hasSessionFields else {
-            if required {
-                throw MCPFailure(code: -32602, message: "缺少 session_id")
-            }
-            return nil
-        }
-
-        let providedID = (provided(arguments["session_id"]) as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let id: String
-        if let providedID, !providedID.isEmpty {
-            id = providedID
-        } else if let existing {
-            id = existing.id
+    private static func sessionValue(
+        _ arguments: [String: Any], existing: AgentSession? = nil,
+        fallback: AgentIdentity? = nil, manualBinding: Bool = false
+    ) -> AgentSession? {
+        let providedID = AgentIdentity.nonempty(arguments["session_id"])
+        let providedSource = AgentIdentity.nonempty(arguments["session_source"]).map(SessionSource.parse)
+        if manualBinding {
+            guard providedID != nil else { return nil }
         } else {
-            throw MCPFailure(code: -32602, message: "缺少 session_id")
+            if arguments["clear_session"] as? Bool == true { return nil }
+            if let existing {
+                // A nil patch preserves the entire session, including its activity timestamp.
+                let hasMetadata = sessionMetadataKeys.contains { provided(arguments[$0]) != nil }
+                guard providedID != nil || hasMetadata else { return nil }
+                if let providedID, providedID != existing.id { return nil }
+                if let fallback, fallback.id != existing.id { return nil }
+                if existing.source != .custom {
+                    if let providedSource, providedSource != existing.source { return nil }
+                    if let fallback, fallback.source != .custom, fallback.source != existing.source { return nil }
+                }
+            }
         }
+        guard let id = providedID ?? existing?.id ?? fallback?.id else { return nil }
 
         let base = existing?.id == id ? existing : nil
-        let source: SessionSource
-        if let raw = provided(arguments["session_source"]) {
-            source = SessionSource.parse(raw as? String)
-        } else {
-            source = base?.source ?? .custom
-        }
+        let inferred = fallback.flatMap { $0.id == id ? $0.source : nil }
+        let source = providedSource ?? base?.source ?? inferred ?? .custom
 
         let title: String
         if let raw = provided(arguments["session_title"]) as? String {

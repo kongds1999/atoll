@@ -94,65 +94,8 @@ private struct OverlayScrollerFix: NSViewRepresentable {
     }
 }
 
-private struct OverlayEscapeMonitor: NSViewRepresentable {
-    var isActive: Bool
-    var onEscape: () -> Void
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(isActive: isActive, onEscape: onEscape)
-    }
-
-    func makeNSView(context: Context) -> NSView {
-        context.coordinator.install()
-        return NSView()
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.isActive = isActive
-        context.coordinator.onEscape = onEscape
-    }
-
-    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
-        coordinator.uninstall()
-    }
-
-    final class Coordinator {
-        var isActive: Bool
-        var onEscape: () -> Void
-        private var monitor: Any?
-
-        init(isActive: Bool, onEscape: @escaping () -> Void) {
-            self.isActive = isActive
-            self.onEscape = onEscape
-        }
-
-        func install() {
-            guard monitor == nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-                guard let self, self.isActive, event.keyCode == 53 else { return event }
-                if let keyWindow = NSApp.keyWindow, keyWindow.attachedSheet != nil || keyWindow.sheetParent != nil {
-                    return event
-                }
-                self.onEscape()
-                return nil
-            }
-        }
-
-        func uninstall() {
-            if let monitor {
-                NSEvent.removeMonitor(monitor)
-            }
-            monitor = nil
-        }
-    }
-}
-
 extension View {
     func atollOverlayScrollers() -> some View {
         background(OverlayScrollerFix())
-    }
-
-    func atollOverlayEscape(isActive: Bool, onEscape: @escaping () -> Void) -> some View {
-        background(OverlayEscapeMonitor(isActive: isActive, onEscape: onEscape))
     }
 }

@@ -64,6 +64,18 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(fetched.session?.url, "https://cursor.com/agents/bc-test-session")
     }
 
+    func testCLIUpdateOnlyBindsUnboundTask() throws {
+        let task = try database.create(TaskDraft(title: "CLI"))
+        let json = #"{"status":"in_progress","sessionIfUnbound":{"id":"thread","title":"thread","source":"codex","lastActivityAt":"2027-01-01T12:00:00Z"}}"#
+        var patch = try JSONDecoder.atoll.decode(TaskPatch.self, from: Data(json.utf8))
+        let (started, _) = try database.update(id: task.id, patch: patch)
+        XCTAssertEqual(started.session?.id, "thread")
+        XCTAssertEqual(started.status, .inProgress)
+        patch.sessionIfUnbound?.id = "other"
+        let (updated, _) = try database.update(id: task.id, patch: patch)
+        XCTAssertEqual(updated.session?.id, "thread")
+    }
+
     func testNotesAndUnknownAgentFallback() throws {
         let session = AgentSession(
             id: "codex-1",
