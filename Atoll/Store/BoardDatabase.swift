@@ -102,6 +102,8 @@ final class BoardDatabase: @unchecked Sendable {
                     task.session = nil
                 } else if let session = patch.session {
                     task.session = session
+                } else if task.session == nil {
+                    task.session = patch.sessionIfUnbound
                 }
                 task.updatedAt = Date()
                 try persist(task)

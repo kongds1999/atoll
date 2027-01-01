@@ -42,6 +42,8 @@ targets:
     platform: macOS
     sources:
       - AtollCLI
+      - Atoll/Domain/Models.swift
+      - Atoll/Server/AgentIdentity.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.atoll.cli

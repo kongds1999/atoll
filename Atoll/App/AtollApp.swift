@@ -4,14 +4,21 @@ import SwiftUI
 @main
 struct AtollApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
 
     var body: some Scene {
         Window("Atoll", id: "board") {
-            BoardView(store: AppRuntime.shared.store)
+            BoardView(store: AppRuntime.shared.store, visibility: $sidebarVisibility)
                 .frame(minWidth: 1080, minHeight: 680)
         }
         .defaultSize(width: 1280, height: 760)
         .commands {
+            CommandGroup(replacing: .sidebar) {
+                Button("切换边栏") {
+                    sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly
+                }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+            }
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
                     NotificationCenter.default.post(name: .atollNewTask, object: nil)

@@ -34,6 +34,121 @@ final class BoardMCPTests: XCTestCase {
         let tools = ((listed["result"] as? [String: Any])?["tools"] as? [[String: Any]]) ?? []
         let names = Set(tools.compactMap { $0["name"] as? String })
         XCTAssertEqual(names, ["list_tasks", "get_task", "create_task", "update_task", "move_task", "bind_session", "delete_task"])
+        let instructions = try XCTUnwrap(result?["instructions"] as? String)
+        XCTAssertTrue(instructions.contains("同一编号"))
+        let descriptions = tools.filter { ["create_task", "update_task", "move_task"].contains($0["name"] as? String ?? "") }
+        for text in [instructions] + descriptions.map({ $0["description"] as? String ?? "" }) {
+            for keyword in ["自动更新", "无需等待用户提醒", "开始", "推进", "一句话", "progress", "in_progress", "for_review", "done"] {
+                XCTAssertTrue(text.contains(keyword), "\(keyword) missing from \(text)")
+            }
+        }
+    }
+
+    func testStdioSelectsClientEnvironmentAndScopesIdentityToStream() throws {
+        let environment = ["CODEX_THREAD_ID": " thread ", "CODEX_SESSION_ID": "old", "CURSOR_CONVERSATION_ID": "chat"]
+        var codex = MCPClientContext(environment: environment)
+        var cursor = MCPClientContext(environment: environment)
+        let request: [String: Any] = ["method": "tools/call", "params": ["name": "create_task", "arguments": ["title": "任务"]], "id": 2]
+        _ = codex.prepare(["method": "initialize", "params": ["clientInfo": ["name": "codex_cli_rs"]]])
+        _ = cursor.prepare(["method": "initialize", "params": ["clientInfo": ["name": "cursor"]]])
+        _ = try call(XCTUnwrap(codex.prepare(request)))
+        _ = try call(XCTUnwrap(cursor.prepare(request)))
+        _ = try call(request)
+        XCTAssertEqual(try store.task(number: 1).session?.id, "thread")
+        XCTAssertEqual(try store.task(number: 1).session?.source, .codex)
+        XCTAssertEqual(try store.task(number: 2).session?.id, "chat")
+        XCTAssertEqual(try store.task(number: 2).session?.source, .cursor)
+        XCTAssertNil(try store.task(number: 3).session)
+    }
+
+    func testStdioCallMetadataOverridesInitializationAndEnvironment() throws {
+        var context = MCPClientContext(environment: ["CODEX_THREAD_ID": "env"])
+        _ = context.prepare(["method": "initialize", "params": ["clientInfo": ["name": "codex", "sessionId": "initial"]]])
+        for metadata in [["threadId": "current"], [:]] {
+            let request = try XCTUnwrap(context.prepare([
+                "method": "tools/call", "id": 3,
+                "params": ["name": "create_task", "arguments": ["title": "任务"], "_meta": metadata]
+            ]))
+            _ = try call(request)
+        }
+        XCTAssertEqual(try store.task(number: 1).session?.id, "current")
+        XCTAssertEqual(try store.task(number: 2).session?.id, "initial")
+    }
+
+    func testClientNameAndRequestIdentifiersAreNotSessions() throws {
+        var context = MCPClientContext(environment: ["CODEX_THREAD_ID": " ", "CURSOR_CONVERSATION_ID": "other"])
+        _ = context.prepare(["method": "initialize", "params": ["clientInfo": ["name": "codex", "version": "1"]]])
+        XCTAssertNil(context.prepare(["method": "tools/call", "id": 7, "params": ["name": "create_task"]]))
+        _ = try tool("create_task", ["title": "未绑定"], metadata: ["progressToken": "token", "session_id": "  "])
+        _ = try tool("move_task", ["number": 1, "status": "in_progress"])
+        _ = try tool("update_task", ["number": 1, "progress": "准备测试"])
+        XCTAssertNil(try store.task(number: 1).session)
+    }
+
+    func testMetadataBindsCreateMoveAndUpdateWithoutExtraWrite() throws {
+        let metadata = ["session_id": "real", "session_source": "claude-code"]
+        _ = try tool("create_task", ["title": "创建", "session_title": "当前会话"], metadata: metadata)
+        XCTAssertEqual(try store.task(number: 1).session?.title, "当前会话")
+        XCTAssertEqual(try store.task(number: 1).session?.source, .claude)
+        _ = try tool("create_task", ["title": "开始"])
+        _ = try tool("move_task", ["number": 2, "status": "in_progress", "progress": "开始排查"], metadata: metadata)
+        let moved = try store.task(number: 2)
+        XCTAssertEqual(moved.status, .inProgress)
+        XCTAssertEqual(moved.progress, "开始排查")
+        XCTAssertEqual(moved.session?.id, "real")
+        _ = try tool("create_task", ["title": "推进"])
+        _ = try tool("update_task", ["number": 3, "progress": "已完成排查"], metadata: ["threadId": "another"])
+        XCTAssertEqual(try store.task(number: 3).session?.id, "another")
+    }
+
+    func testHTTPDoesNotReuseInitializeIdentityOrBindWithoutAnID() throws {
+        _ = try call([
+            "jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": ["clientInfo": ["name": "codex", "sessionId": "another-client"]]
+        ])
+        _ = try tool("create_task", ["title": "没有身份", "session_source": "codex"])
+        XCTAssertNil(try store.task(number: 1).session)
+        _ = try tool("update_task", ["number": 1, "session_id": "  ", "progress": "正在测试"])
+        let task = try store.task(number: 1)
+        XCTAssertNil(task.session)
+        XCTAssertEqual(task.progress, "正在测试")
+    }
+
+    func testOrdinaryWritesPreserveBindingEvenWhenAnotherSessionReportsProgress() throws {
+        _ = try tool("create_task", [
+            "title": "保留原绑定", "session_id": "owner", "session_source": "codex",
+            "session_title": "原会话", "session_status": "running"
+        ])
+        let original = try XCTUnwrap(store.task(number: 1).session)
+        let other = ["session_id": "other", "session_source": "cursor"]
+        _ = try tool("update_task", ["number": 1, "progress": "第一次更新"])
+        XCTAssertEqual(try store.task(number: 1).session, original)
+        _ = try tool("update_task", ["number": 1, "progress": "第二次更新"], metadata: other)
+        XCTAssertEqual(try store.task(number: 1).session, original)
+        _ = try tool("update_task", ["number": 1, "session_title": "另一会话"], metadata: other)
+        XCTAssertEqual(try store.task(number: 1).session, original)
+        _ = try tool("update_task", ["number": 1, "session_id": "owner", "session_source": "cursor"])
+        XCTAssertEqual(try store.task(number: 1).session, original)
+        _ = try tool("move_task", ["number": 1, "status": "in_progress", "session_id": "other"])
+        XCTAssertEqual(try store.task(number: 1).session, original)
+        _ = try tool("update_task", ["number": 1, "session_id": "other", "progress": "第三次更新"])
+        let updated = try store.task(number: 1)
+        XCTAssertEqual(updated.session, original)
+        XCTAssertEqual(updated.status, .inProgress)
+        XCTAssertEqual(updated.progress, "第三次更新")
+    }
+
+    func testExplicitSessionAndClearWinOverInference() throws {
+        let metadata = ["session_id": "auto", "session_source": "codex"]
+        _ = try tool("create_task", ["title": "绑定", "session_id": "manual", "session_source": "cursor"], metadata: metadata)
+        _ = try tool("move_task", ["number": 1, "status": "in_progress"], metadata: metadata)
+        XCTAssertEqual(try store.task(number: 1).session?.id, "manual")
+        _ = try tool("bind_session", ["number": 1, "session_id": "new", "session_title": "保留"], metadata: metadata)
+        _ = try tool("update_task", ["number": 1, "progress": "已推进", "session_id": NSNull()], metadata: metadata)
+        XCTAssertEqual(try store.task(number: 1).session?.id, "new")
+        XCTAssertEqual(try store.task(number: 1).session?.title, "保留")
+        _ = try tool("update_task", ["number": 1, "clear_session": true], metadata: metadata)
+        XCTAssertNil(try store.task(number: 1).session)
     }
 
     func testCreateMoveAndBindThroughTools() throws {
@@ -125,12 +240,12 @@ final class BoardMCPTests: XCTestCase {
         XCTAssertEqual(error["code"] as? Int, -32700)
     }
 
-    private func tool(_ name: String, _ arguments: [String: Any]) throws -> Any {
+    private func tool(_ name: String, _ arguments: [String: Any], metadata: [String: Any] = [:]) throws -> Any {
         let response = try call([
             "jsonrpc": "2.0",
             "id": 9,
             "method": "tools/call",
-            "params": ["name": name, "arguments": arguments]
+            "params": ["name": name, "arguments": arguments, "_meta": metadata]
         ])
         let result = response["result"] as? [String: Any]
         XCTAssertEqual(result?["isError"] as? Bool, false)
