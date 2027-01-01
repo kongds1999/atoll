@@ -209,9 +209,6 @@ struct IslandView: View {
     private var alertHeader: some View {
         HStack(spacing: 8) {
             statusDot
-            Text("Atoll")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
             Spacer(minLength: 8)
             Text(alertSummary)
                 .font(.system(size: 11, weight: .medium))
@@ -223,76 +220,59 @@ struct IslandView: View {
 
     private var peekHeader: some View {
         HStack(spacing: 8) {
-            Text("Atoll")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
             Text(glanceSummary)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.62))
+                .font(.system(size: 12, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white.opacity(0.72))
                 .lineLimit(1)
             Spacer(minLength: 8)
             Button(action: onOpenBoard) {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Text("打开看板")
                     Image(systemName: "arrow.up.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 9, weight: .medium))
                 }
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.92))
-                .padding(.horizontal, 8)
-                .frame(height: 22)
-                .background(Color.white.opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
+                .foregroundStyle(.white.opacity(0.78))
+                .frame(height: NotchMetrics.peekHeaderHeight)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .fixedSize()
         }
+        .padding(.horizontal, NotchMetrics.peekRowInset)
         .frame(height: NotchMetrics.peekHeaderHeight)
     }
 
     private var peekBody: some View {
         let tasks = priorityTasks
-        return VStack(spacing: NotchMetrics.peekSpacing) {
-            VStack(spacing: 0) {
-                if tasks.isEmpty {
-                    Text(store.tasks.isEmpty ? "还没有任务" : "暂无待处理任务")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: NotchMetrics.peekRowHeight)
-                } else {
-                    ForEach(tasks) { task in
-                        Button {
-                            onSelect(task)
-                        } label: {
-                            PeekTaskRow(task: task)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .overlay(alignment: .bottom) {
-                            if task.id != tasks.last?.id {
-                                Color.white.opacity(0.16)
-                                    .frame(height: 0.5)
-                                    .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
-                                    .allowsHitTesting(false)
-                            }
+        return VStack(spacing: 0) {
+            if tasks.isEmpty {
+                Text(store.tasks.isEmpty ? "还没有任务" : "暂无待处理任务")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, NotchMetrics.peekRowInset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: NotchMetrics.peekRowHeight)
+            } else {
+                ForEach(tasks) { task in
+                    Button {
+                        onSelect(task)
+                    } label: {
+                        PeekTaskRow(task: task)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .bottom) {
+                        if task.id != tasks.last?.id {
+                            Color.white.opacity(0.12)
+                                .frame(height: 1)
+                                .padding(.horizontal, NotchMetrics.peekRowInset)
+                                .allowsHitTesting(false)
                         }
                     }
                 }
             }
-            .padding(.vertical, NotchMetrics.peekListVerticalInset)
-            .background(Color.white.opacity(0.10))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-            HStack {
-                Text("共 \(store.tasks.count) 个任务")
-                    .monospacedDigit()
-                Spacer()
-                Text("上滑收起")
-            }
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.white.opacity(0.42))
-            .frame(height: NotchMetrics.peekFooterHeight)
         }
     }
 
@@ -368,7 +348,7 @@ struct IslandView: View {
         if store.count(in: .inProgress) > 0 {
             return "\(store.count(in: .inProgress)) 进行中"
         }
-        return "Atoll"
+        return ""
     }
 
     private var glanceSummary: String {
@@ -390,36 +370,33 @@ private struct PeekTaskRow: View {
     var body: some View {
         HStack(spacing: 8) {
             StatusDot(status: task.status)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
             Text(task.displayNumber)
-                .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.40))
                 .monospacedDigit()
                 .fixedSize()
-            ZStack {
-                if let session = task.session {
-                    AgentIconView(source: session.source, size: 15)
-                }
+            if let session = task.session {
+                AgentIconView(source: session.source, size: 15)
             }
-            .frame(width: 15, height: 15)
             Image(systemName: "chevron.right")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.35))
+                .foregroundStyle(.white.opacity(hovering ? 0.60 : 0.32))
         }
-        .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
+        .padding(.horizontal, NotchMetrics.peekRowInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: NotchMetrics.peekRowHeight)
-        .background(Color.white.opacity(hovering ? 0.08 : 0))
+        .background(Color.white.opacity(hovering ? 0.10 : 0), in: RoundedRectangle(cornerRadius: 8))
         .onHover { hovering = $0 }
     }
 
