@@ -92,7 +92,13 @@ struct NotchMetrics: Equatable {
 
     static let peekHeaderHeight: CGFloat = 26
     static let peekRowHeight: CGFloat = 46
-    static let peekSpacing: CGFloat = 8
+    static let peekHorizontalInset: CGFloat = 24
+    static let peekListHorizontalInset: CGFloat = 16
+    static let peekListVerticalInset: CGFloat = 8
+    static let peekSpacing: CGFloat = 14
+    // Keep the entire footer above the lower curves.
+    static let peekBottomRadius: CGFloat = 32
+    static let peekBottomInset = peekBottomRadius
     static let peekFooterHeight: CGFloat = 16
 
     /// Compact glance anchored to the notch. Width stays in the same class
@@ -102,8 +108,9 @@ struct NotchMetrics: Equatable {
     func peekSize(rows: Int) -> CGSize {
         let width = min(468 + Self.inverseRadius * 2, screenFrame.width - 48)
         let visibleRows = CGFloat(min(max(rows, 1), 3))
+        let listHeight = visibleRows * Self.peekRowHeight + 2 * Self.peekListVerticalInset
         let height = topInset + Self.peekHeaderHeight + Self.peekSpacing * 2
-            + visibleRows * Self.peekRowHeight + Self.peekFooterHeight + 12
+            + listHeight + Self.peekFooterHeight + Self.peekBottomInset
         return CGSize(width: width, height: height)
     }
 

@@ -114,7 +114,7 @@ struct IslandView: View {
         case .hover:
             return 16
         case .peek:
-            return 32
+            return NotchMetrics.peekBottomRadius
         case .alerting:
             return 28
         }
@@ -198,11 +198,11 @@ struct IslandView: View {
                 alertBody
             }
         }
-        .padding(.horizontal, NotchMetrics.inverseRadius + 14)
+        .padding(.horizontal, NotchMetrics.inverseRadius + (kind == .peek ? NotchMetrics.peekHorizontalInset : 14))
         // Single top inset: below the camera housing, counted once in
         // the geometry sizes as well, so header and shape agree.
         .padding(.top, metrics.topInset)
-        .padding(.bottom, 12)
+        .padding(.bottom, kind == .peek ? NotchMetrics.peekBottomInset : 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -257,7 +257,7 @@ struct IslandView: View {
                     Text(store.tasks.isEmpty ? "还没有任务" : "暂无待处理任务")
                         .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.55))
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: NotchMetrics.peekRowHeight)
                 } else {
@@ -273,13 +273,14 @@ struct IslandView: View {
                             if task.id != tasks.last?.id {
                                 Color.white.opacity(0.16)
                                     .frame(height: 0.5)
-                                    .padding(.horizontal, 10)
+                                    .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
                                     .allowsHitTesting(false)
                             }
                         }
                     }
                 }
             }
+            .padding(.vertical, NotchMetrics.peekListVerticalInset)
             .background(Color.white.opacity(0.10))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
@@ -291,7 +292,6 @@ struct IslandView: View {
             }
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(.white.opacity(0.42))
-            .padding(.horizontal, 2)
             .frame(height: NotchMetrics.peekFooterHeight)
         }
     }
@@ -416,7 +416,7 @@ private struct PeekTaskRow: View {
                 .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.white.opacity(hovering ? 0.85 : 0.35))
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, NotchMetrics.peekListHorizontalInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: NotchMetrics.peekRowHeight)
         .background(Color.white.opacity(hovering ? 0.08 : 0))

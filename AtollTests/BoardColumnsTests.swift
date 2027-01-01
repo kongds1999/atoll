@@ -149,13 +149,19 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(peek.width, 500, accuracy: 1)
     }
 
+    func testPeekContentInsets() {
+        XCTAssertGreaterThanOrEqual(NotchMetrics.peekHorizontalInset, 20)
+        XCTAssertGreaterThanOrEqual(NotchMetrics.peekListHorizontalInset, 16)
+        XCTAssertGreaterThanOrEqual(NotchMetrics.peekBottomInset, 32)
+    }
+
     func testPeekHeightGrowsWithRows() {
         let metrics = notchedMetrics()
         let one = metrics.peekSize(rows: 1).height
         let two = metrics.peekSize(rows: 2).height
         let three = metrics.peekSize(rows: 3).height
         XCTAssertEqual(metrics.peekSize(rows: 0).height, one)
-        XCTAssertEqual(one, metrics.topInset + 26 + 8 + 46 + 8 + 16 + 12)
+        XCTAssertEqual(one, metrics.topInset + 26 + 14 + (8 + 46 + 8) + 14 + 16 + 32)
         XCTAssertEqual(two, one + 46)
         XCTAssertEqual(three, two + 46)
         // Rows past the cap do not keep growing the island.
