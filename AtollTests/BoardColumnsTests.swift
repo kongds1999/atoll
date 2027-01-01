@@ -29,18 +29,6 @@ final class BoardColumnsTests: XCTestCase {
         XCTAssertEqual(groups.flatMap(\.statuses), TaskStatus.boardOrder)
     }
 
-    func testIslandKeepsEmptyColumnsOffTheOpenRow() {
-        let counts: [TaskStatus: Int] = [
-            .queued: 4,
-            .inProgress: 2,
-            .forReview: 1,
-            .done: 3,
-            .canceled: 0
-        ]
-        let split = BoardColumns.islandSplit(count: { counts[$0] ?? 0 })
-        XCTAssertEqual(split.open, [.queued, .inProgress, .forReview, .done])
-        XCTAssertEqual(split.empty, [.canceled])
-    }
 }
 
 final class NotchGeometryTests: XCTestCase {
@@ -52,7 +40,7 @@ final class NotchGeometryTests: XCTestCase {
             hasPhysicalNotch: true,
             notchWidth: 200,
             notchHeight: 38,
-            collapsedSize: CGSize(width: 356, height: 38)
+            collapsedSize: CGSize(width: 272, height: 42) // notch 200 + 72 of wing, 38 + 4
         )
     }
 
@@ -66,17 +54,19 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertLessThanOrEqual(hover.height - metrics.collapsedSize.height, 10)
     }
 
-    func testPeekStaysCompactAndNarrowerThanMultiColumnBoard() {
+    func testCollapsedIsBarelyWiderThanTheNotch() {
+        let metrics = notchedMetrics()
+        // Notch plus one small symmetric wing per side, a touch taller
+        // than the housing — not the old long bar with title and count.
+        XCTAssertEqual(metrics.collapsedSize.width, metrics.notchWidth + 72)
+        XCTAssertEqual(metrics.collapsedSize.height, metrics.notchHeight + 4)
+    }
+
+    func testPeekStaysCompact() {
         let metrics = notchedMetrics()
         let peek = metrics.targetSize(for: .peek, peekRows: 3)
-        let board = metrics.targetSize(
-            for: .expanded,
-            tallestColumn: 3,
-            openColumns: 4,
-            emptyColumns: 1
-        )
         XCTAssertLessThanOrEqual(peek.width, metrics.screenFrame.width - 48)
-        XCTAssertLessThan(peek.width, board.width)
+        XCTAssertEqual(peek.width, 500, accuracy: 1)
     }
 
     func testPeekHeightGrowsWithRows() {
@@ -88,17 +78,6 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertLessThan(two, three)
         // Rows past the cap do not keep growing the island.
         XCTAssertEqual(metrics.peekSize(rows: 9).height, three)
-    }
-
-    func testSingleColumnBoardHasNoScreenFractionFloor() {
-        let metrics = notchedMetrics()
-        let board = metrics.targetSize(
-            for: .expanded,
-            tallestColumn: 1,
-            openColumns: 1,
-            emptyColumns: 4
-        )
-        XCTAssertLessThan(board.width, metrics.screenFrame.width * 0.62)
     }
 
     func testAlertAndPeekAreTheSameSizeClass() {
@@ -120,8 +99,7 @@ final class NotchGeometryTests: XCTestCase {
             metrics.targetSize(for: .collapsed),
             metrics.targetSize(for: .hover),
             metrics.targetSize(for: .peek, peekRows: 3),
-            metrics.targetSize(for: .alerting),
-            metrics.targetSize(for: .expanded, tallestColumn: 3, openColumns: 5, emptyColumns: 0)
+            metrics.targetSize(for: .alerting)
         ]
         for size in sizes {
             XCTAssertLessThanOrEqual(size.width + NotchMetrics.shadowPad * 2, panel.width)

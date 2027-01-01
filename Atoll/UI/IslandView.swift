@@ -4,11 +4,14 @@ import SwiftUI
 enum IslandMode: Equatable, Hashable {
     case collapsed
     /// Pointer is on the notch: the island breathes out slightly around
-    /// it, content unchanged. Click or pull down to reach peek.
+    /// it and the active count fades into the right wing. Click or pull
+    /// down to reach peek.
     case hover
+    /// The island's only open page: a compact priority glance. The full
+    /// board lives in the main window — an in-island copy of it was
+    /// cramped and duplicated the main page, so v3 removed it.
     case peek
     case alerting
-    case expanded
 }
 
 /// The notch island, v2 architecture.
@@ -26,8 +29,6 @@ struct IslandView: View {
     @Bindable var presentation: IslandPresentation
     var onOpenBoard: () -> Void
     var onSelect: (BoardTask) -> Void
-    var onExpand: () -> Void = {}
-    var onCollapseToPeek: () -> Void = {}
 
     private var mode: IslandMode { presentation.mode }
     private var metrics: NotchMetrics { presentation.metrics }
@@ -45,7 +46,7 @@ struct IslandView: View {
         switch mode {
         case .collapsed, .hover:
             return .interactiveSpring(response: 0.32, dampingFraction: 0.9)
-        case .peek, .alerting, .expanded:
+        case .peek, .alerting:
             return .interactiveSpring(response: 0.38, dampingFraction: 0.82)
         }
     }
@@ -87,40 +88,35 @@ struct IslandView: View {
     private var chromeShape: IslandChromeShape {
         IslandChromeShape(
             inverseRadius: inverseRadius,
-            bottomRadius: bottomRadius,
-            topRadius: topRadius
+            bottomRadius: bottomRadius
         )
     }
 
+    /// Every mode flares into the screen's top edge with concave
+    /// (inverse) corners, Alcove-style — including collapsed, which used
+    /// to be a convex pill and never sat flush with the bezel. The flare
+    /// grows with the island so the curl stays proportional.
     private var inverseRadius: CGFloat {
         switch mode {
         case .collapsed:
-            return 0
+            return 8
         case .hover:
-            // Slight flare into the top edge, so the hover island reads
-            // as connected to the notch rather than a floating pill.
-            return 12
-        case .peek, .alerting, .expanded:
+            return 10
+        case .peek, .alerting:
             return NotchMetrics.inverseRadius
         }
-    }
-
-    private var topRadius: CGFloat {
-        mode == .collapsed ? metrics.collapsedSize.height / 2 : 0
     }
 
     private var bottomRadius: CGFloat {
         switch mode {
         case .collapsed:
-            return metrics.collapsedSize.height / 2
+            return 14
         case .hover:
-            return 18
+            return 16
         case .peek:
             return 32
         case .alerting:
             return 28
-        case .expanded:
-            return 38
         }
     }
 
@@ -134,17 +130,18 @@ struct IslandView: View {
             compactLayer
             openLayer(kind: .peek, size: presentation.peekSize)
             openLayer(kind: .alerting, size: presentation.alertSize)
-            openLayer(kind: .expanded, size: presentation.expandedSize)
         }
     }
 
+    /// The compact layer is pinned at the *hover* size for both compact
+    /// modes, with the status dot and count placed at fixed offsets from
+    /// the island centre (wing centres, either side of the notch). The
+    /// morphing shape clips it, so neither element drifts while the
+    /// island breathes — only the count's opacity follows the mode.
     private var compactLayer: some View {
         let active = mode == .collapsed || mode == .hover
-        return collapsedBody
-            .frame(width: metrics.collapsedSize.width, height: metrics.collapsedSize.height)
-            // Hover grows the shape 6pt taller; dropping the wings 3pt
-            // keeps them centred on the notch housing while it breathes.
-            .offset(y: mode == .hover ? 3 : 0)
+        return compactBody
+            .frame(width: metrics.hoverSize.width, height: metrics.hoverSize.height)
             .opacity(active ? 1 : 0)
             .animation(layerFade(active: active), value: mode)
             .allowsHitTesting(false)
@@ -165,73 +162,43 @@ struct IslandView: View {
             : .easeOut(duration: 0.12)
     }
 
-    private var collapsedBody: some View {
-        Group {
-            if metrics.hasPhysicalNotch {
-                // Keep the status mark on the left wing and the title on the right wing.
-                // The center gap matches the camera housing.
-                HStack(spacing: 0) {
-                    statusDot
-                        .frame(width: metrics.collapsedLeftSlot, alignment: .leading)
-                    Color.clear
-                        .frame(width: metrics.notchWidth)
-                    HStack(spacing: 6) {
-                        Text(collapsedTitle)
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text("\(store.activeCount)")
-                            .font(.system(size: 11, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white.opacity(0.72))
-                            .monospacedDigit()
-                    }
-                    .frame(width: metrics.collapsedRightSlot, alignment: .leading)
-                }
-                .padding(.horizontal, 12)
-            } else {
-                HStack(spacing: 8) {
-                    statusDot
-                    Text(collapsedTitle)
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
-                    Spacer(minLength: 6)
-                    Text("\(store.activeCount)")
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .monospacedDigit()
-                }
-                .padding(.horizontal, 12)
-            }
+    /// Collapsed shows only the status dot in the left wing; the right
+    /// wing stays empty until hover fades the active count in. No title,
+    /// no number at rest — the island is barely wider than the notch.
+    private var compactBody: some View {
+        let size = metrics.hoverSize
+        let wingCentre = metrics.notchWidth / 2 + NotchMetrics.compactWing / 2
+        // Vertically centred on the collapsed island (the notch housing),
+        // not the taller hover shape, so nothing moves as it breathes.
+        let centreY = metrics.collapsedSize.height / 2
+        return ZStack(alignment: .topLeading) {
+            statusDot
+                .position(x: size.width / 2 - wingCentre, y: centreY)
+            Text("\(store.activeCount)")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.72))
+                .monospacedDigit()
+                .position(x: size.width / 2 + wingCentre, y: centreY)
+                .opacity(mode == .hover ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: mode)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
     private func openIsland(kind: IslandMode) -> some View {
-        ZStack(alignment: .topLeading) {
+        // No background tap target: peek is the island's only page, so
+        // tapping empty space does nothing — rows and the open-board
+        // button are the actions, swipe up or leaving dismisses.
+        VStack(alignment: .leading, spacing: kind == .alerting ? 8 : 10) {
+            header(kind: kind)
             if kind == .peek {
-                // Whole-peek click target behind the content: rows and
-                // buttons sit above it and keep their own actions.
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture { onExpand() }
+                peekBody
             }
-            VStack(alignment: .leading, spacing: kind == .alerting ? 8 : 10) {
-                header(kind: kind)
-                if kind == .peek {
-                    peekBody
-                }
-                if kind == .alerting {
-                    alertBody
-                }
-                if kind == .expanded {
-                    expandedBody
-                }
+            if kind == .alerting {
+                alertBody
             }
         }
-        .padding(.horizontal, NotchMetrics.inverseRadius + (kind == .expanded ? 12 : 14))
+        .padding(.horizontal, NotchMetrics.inverseRadius + 14)
         // Single top inset: below the camera housing, counted once in
         // the geometry sizes as well, so header and shape agree.
         .padding(.top, metrics.topInset)
@@ -243,25 +210,14 @@ struct IslandView: View {
         HStack(spacing: 8) {
             statusDot
             Text("Atoll")
-                .font(.system(size: kind == .expanded ? 13 : 12, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
-            Text(kind == .alerting ? collapsedTitle : glanceSummary)
+            Text(kind == .alerting ? alertSummary : glanceSummary)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.62))
                 .lineLimit(1)
-            if kind == .expanded {
-                Button(action: onCollapseToPeek) {
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .frame(width: 24, height: 24)
-                        .background(Color.white.opacity(0.12), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .help("收起为一览")
-            }
-            if kind == .peek || kind == .expanded {
+            if kind == .peek {
                 Button(action: onOpenBoard) {
                     Text("打开看板")
                         .font(.system(size: 11, weight: .semibold))
@@ -279,8 +235,8 @@ struct IslandView: View {
     }
 
     /// Alcove-style glance: a few priority rows under the notch, nothing
-    /// more. Tapping the empty area (or scrolling down) opens the board;
-    /// rows and buttons keep their own actions.
+    /// more. This is the island's only page; rows open tasks in the main
+    /// window and the header button opens the board there.
     private var peekBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             if priorityTasks.isEmpty {
@@ -302,9 +258,9 @@ struct IslandView: View {
                 }
             }
             HStack(spacing: 6) {
-                Image(systemName: "chevron.down")
+                Image(systemName: "chevron.up")
                     .font(.system(size: 9, weight: .semibold))
-                Text("点击展开看板 · 向下滑动展开")
+                Text("点击任务打开 · 上滑或离开收起")
                 Spacer(minLength: 8)
                 Text("\(store.tasks.count) 个任务")
                     .monospacedDigit()
@@ -374,42 +330,12 @@ struct IslandView: View {
             .frame(width: 7, height: 7)
     }
 
-    private var expandedBody: some View {
-        let columns = islandColumns
-        return Group {
-            if store.tasks.isEmpty {
-                Text("还没有任务")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-            } else {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(columns.open) { status in
-                        IslandColumnView(
-                            status: status,
-                            tasks: store.tasks(in: status),
-                            onSelect: onSelect
-                        )
-                    }
-                    if !columns.empty.isEmpty {
-                        IslandEmptyColumnStack(statuses: columns.empty)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var islandColumns: (open: [TaskStatus], empty: [TaskStatus]) {
-        BoardColumns.islandSplit(count: store.count(in:))
-    }
-
     private var highlightedTask: BoardTask? {
         guard let event = store.highlightedEvent else { return nil }
         return store.tasks.first { $0.id == event.taskID }
     }
 
-    private var collapsedTitle: String {
+    private var alertSummary: String {
         if store.count(in: .forReview) > 0 {
             return "\(store.count(in: .forReview)) 待审阅"
         }
@@ -481,143 +407,27 @@ private struct PeekTaskRow: View {
     }
 }
 
-private struct IslandColumnView: View {
-    var status: TaskStatus
-    var tasks: [BoardTask]
-    var onSelect: (BoardTask) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                StatusDot(status: status)
-                Text(status.title)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.88))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text("\(tasks.count)")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .monospacedDigit()
-            }
-            .padding(.horizontal, 2)
-
-            ScrollView {
-                LazyVStack(spacing: 6) {
-                    ForEach(tasks) { task in
-                        Button {
-                            onSelect(task)
-                        } label: {
-                            IslandTaskCard(task: task)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
-            .scrollIndicators(.automatic)
-            .atollOverlayScrollers()
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-}
-
-private struct IslandEmptyColumnStack: View {
-    var statuses: [TaskStatus]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(statuses) { status in
-                HStack(spacing: 6) {
-                    StatusDot(status: status)
-                    Text(status.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.72))
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: 6)
-                    Text("0")
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.4))
-                        .monospacedDigit()
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 7)
-                .frame(width: 124, alignment: .leading)
-                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-        }
-        .frame(width: 124, alignment: .top)
-    }
-}
-
-private struct IslandTaskCard: View {
-    var task: BoardTask
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Text(task.displayNumber)
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .monospacedDigit()
-                Spacer(minLength: 4)
-                StatusDot(status: task.status)
-            }
-            Text(task.title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            if !task.progress.isEmpty {
-                Text(task.progress)
-                    .font(.system(size: 10))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(1)
-            }
-            if let session = task.session {
-                HStack(spacing: 5) {
-                    AgentIconView(source: session.source, size: 13)
-                    Text(session.source.title)
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(AtollTheme.color(for: task.status))
-                        .lineLimit(1)
-                }
-            }
-        }
-        .padding(7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
-        }
-    }
-}
-
+/// The island silhouette: concave (inverse) top corners flaring into
+/// the screen's top edge, convex bottom corners. Every mode uses this
+/// one shape — collapsed is the same silhouette at a smaller size and
+/// flare, which is what lets the morph read as one object changing form.
+/// At the smallest size (about 272x42, inverse 8, bottom 14) the clamps
+/// below keep the vertical edge positive (42 - 8 - 14 = 20), so the
+/// path never self-intersects.
 struct IslandChromeShape: Shape {
     var inverseRadius: CGFloat
     var bottomRadius: CGFloat
-    var topRadius: CGFloat
 
-    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(inverseRadius, AnimatablePair(bottomRadius, topRadius)) }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(inverseRadius, bottomRadius) }
         set {
             inverseRadius = newValue.first
-            bottomRadius = newValue.second.first
-            topRadius = newValue.second.second
+            bottomRadius = newValue.second
         }
     }
 
     func path(in rect: CGRect) -> Path {
         let inverse = min(max(inverseRadius, 0), rect.width / 4, rect.height / 3)
-        if inverse < 0.5 {
-            let radius = min(max(topRadius, bottomRadius), rect.height / 2, rect.width / 2)
-            return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect)
-        }
 
         let bottom = min(max(bottomRadius, 0), (rect.width - inverse * 2) / 2, rect.height - inverse)
         var path = Path()

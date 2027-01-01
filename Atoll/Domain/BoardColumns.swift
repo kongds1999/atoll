@@ -30,16 +30,4 @@ enum BoardColumns {
         return groups
     }
 
-    static func islandSplit(count: (TaskStatus) -> Int) -> (open: [TaskStatus], empty: [TaskStatus]) {
-        var open: [TaskStatus] = []
-        var empty: [TaskStatus] = []
-        for status in TaskStatus.boardOrder {
-            if count(status) == 0 {
-                empty.append(status)
-            } else {
-                open.append(status)
-            }
-        }
-        return (open, empty)
-    }
 }

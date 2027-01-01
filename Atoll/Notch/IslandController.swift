@@ -26,11 +26,7 @@ final class IslandController {
     private var alertWork: DispatchWorkItem?
     private var scrollAccumulator: CGFloat = 0
     private var lastScrollSwitch: CFTimeInterval = 0
-    private var restoreExpandedAfterAlert = false
     private var restoreHoverAfterAlert = false
-    /// When peek was entered, so the click that opened it cannot also be
-    /// read as the peek background tap that expands to the board.
-    private var peekEnteredAt: CFTimeInterval = 0
     private let onOpenBoard: () -> Void
     private let onSelect: (BoardTask) -> Void
 
@@ -90,8 +86,8 @@ final class IslandController {
         handlePointer()
         _ = store.addListener { [weak self] _ in
             Task { @MainActor in
-                // Counts move the peek/expanded target sizes; SwiftUI
-                // springs the shape to the new size. Panel untouched.
+                // Counts move the peek target size; SwiftUI springs the
+                // shape to the new size. Panel untouched.
                 self?.syncSizes()
             }
         }
@@ -113,25 +109,20 @@ final class IslandController {
         // A later overlapping alert must keep where the island was before
         // the first one. The island is already in the alerting size by then.
         if presentation.mode != .alerting {
-            restoreExpandedAfterAlert = presentation.mode == .expanded
             restoreHoverAfterAlert = presentation.mode == .hover
         }
         setMode(.alerting)
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.presentation.mode == .alerting else { return }
-            // Land where the pointer says: back to the full board if it was
-            // open and the pointer is still over it, back to the hover
-            // breath if the alert interrupted a hover and the pointer is
-            // still resting there (an alert should not promote a hover
-            // into a peek the user never asked for), to the peek glance if
-            // the pointer is simply resting on the island, else shut.
+            // Land where the pointer says: back to the hover breath if
+            // the alert interrupted a hover and the pointer is still
+            // resting there (an alert should not promote a hover into a
+            // peek the user never asked for), to the peek glance if the
+            // pointer is simply resting on the island, else shut.
             let restored = IslandAlertRestore.restoreMode(
-                wasExpanded: self.restoreExpandedAfterAlert,
                 wasHovering: self.restoreHoverAfterAlert,
-                pointerOverLiveIsland: self.liveIslandRect().contains(NSEvent.mouseLocation),
-                pointerOverRestoreRect: self.expandedRect().contains(NSEvent.mouseLocation)
+                pointerOverLiveIsland: self.liveIslandRect().contains(NSEvent.mouseLocation)
             )
-            self.restoreExpandedAfterAlert = false
             self.restoreHoverAfterAlert = false
             self.setMode(restored)
         }
@@ -144,19 +135,7 @@ final class IslandController {
             store: store,
             presentation: presentation,
             onOpenBoard: onOpenBoard,
-            onSelect: onSelect,
-            onExpand: { [weak self] in
-                guard let self, self.presentation.mode == .peek else { return }
-                // The click that opened peek must not double as the
-                // background tap that expands it.
-                guard CACurrentMediaTime() - self.peekEnteredAt > 0.3 else { return }
-                self.cancelCollapse()
-                self.setMode(.expanded)
-            },
-            onCollapseToPeek: { [weak self] in
-                guard let self, self.presentation.mode == .expanded else { return }
-                self.setMode(.peek)
-            }
+            onSelect: onSelect
         )
     }
 
@@ -172,9 +151,6 @@ final class IslandController {
     private func setMode(_ mode: IslandMode) {
         guard presentation.mode != mode else { return }
         presentation.mode = mode
-        if mode == .peek {
-            peekEnteredAt = CACurrentMediaTime()
-        }
         scrollAccumulator = 0
         syncSizes()
         updateMousePassthrough()
@@ -184,20 +160,12 @@ final class IslandController {
     /// from store counts. Cheap arithmetic; safe on every store change.
     private func syncSizes() {
         let metrics = presentation.metrics
-        let openColumns = TaskStatus.boardOrder.filter { store.count(in: $0) > 0 }
-        let emptyColumns = TaskStatus.boardOrder.count - openColumns.count
-        let tallestColumn = openColumns.map { store.count(in: $0) }.max() ?? 0
         let priorityCount = store.count(in: .forReview)
             + store.count(in: .inProgress)
             + store.count(in: .queued)
 
         presentation.peekSize = metrics.peekSize(rows: min(priorityCount, 3))
         presentation.alertSize = metrics.alertSize
-        presentation.expandedSize = metrics.expandedSize(
-            tallestColumn: tallestColumn,
-            openColumns: openColumns.count,
-            emptyColumns: emptyColumns
-        )
         presentation.targetSize = presentation.size(for: presentation.mode)
     }
 
@@ -215,13 +183,6 @@ final class IslandController {
         return presentation.metrics.islandRect(inPanel: panel.frame, size: presentation.targetSize)
     }
 
-    /// The expanded board's rect, for alert restore.
-    private func expandedRect() -> CGRect {
-        guard let panel else { return .zero }
-        return presentation.metrics.islandRect(inPanel: panel.frame, size: presentation.expandedSize)
-            .insetBy(dx: -8, dy: -6)
-    }
-
     /// Pointer-in-island test with hysteresis. The live and target rects
     /// are unioned so a morph under the pointer never drops it, and the
     /// rect is grown a little so resting near the rim does not flicker.
@@ -235,7 +196,7 @@ final class IslandController {
             inset = (dx: -6, dy: -3)
         case .hover:
             inset = (dx: -10, dy: -8)
-        case .peek, .alerting, .expanded:
+        case .peek, .alerting:
             inset = (dx: -16, dy: -12)
         }
         return liveIslandRect().union(targetIslandRect())
@@ -322,7 +283,7 @@ final class IslandController {
             if !over {
                 setMode(.collapsed)
             }
-        case .peek, .expanded:
+        case .peek:
             if over {
                 cancelCollapse()
             } else {
@@ -344,8 +305,10 @@ final class IslandController {
         setMode(.peek)
     }
 
-    /// Pull down to open a step, push up to step back, Alcove-style:
-    /// hover → peek → expanded, and back from expanded to peek.
+    /// Pull down to open, push up to step back, Alcove-style:
+    /// hover → peek on a downward pull, peek → hover on an upward push
+    /// (the pointer is still on the island, so it lands in the hover
+    /// breath, and leaving from there collapses fully).
     ///
     /// Sign convention: with natural scrolling on
     /// (`isDirectionInvertedFromDevice`), fingers moving down report a
@@ -365,23 +328,13 @@ final class IslandController {
             return
         }
         guard presentation.mode == .hover
-            || presentation.mode == .peek
-            || presentation.mode == .expanded else { return }
+            || presentation.mode == .peek else { return }
         guard pointerIsOverIsland() else {
             scrollAccumulator = 0
             return
         }
-        // In the expanded board, column scrolling belongs to the columns.
-        // Only a swipe on the notch strip at the top steps back to peek,
-        // the way Alcove's gesture lives on the notch itself. Hover and
-        // peek have no scrollable content, so the whole island accepts
-        // the pull.
-        if presentation.mode == .expanded {
-            guard NSEvent.mouseLocation.y >= liveIslandRect().maxY - 72 else {
-                scrollAccumulator = 0
-                return
-            }
-        }
+        // Peek has no scrollable content, so the whole island accepts
+        // the gesture in either direction.
         // Inertia after a flick must not immediately undo the switch.
         guard !momentum else { return }
         let now = CACurrentMediaTime()
@@ -405,13 +358,10 @@ final class IslandController {
             lastScrollSwitch = now
             cancelCollapse()
             setMode(.peek)
-        case .peek where scrollAccumulator >= 24:
+        case .peek where scrollAccumulator <= -36:
             lastScrollSwitch = now
             cancelCollapse()
-            setMode(.expanded)
-        case .expanded where scrollAccumulator <= -36:
-            lastScrollSwitch = now
-            setMode(.peek)
+            setMode(.hover)
         default:
             break
         }
@@ -424,13 +374,11 @@ final class IslandController {
 
     private func scheduleCollapse() {
         guard collapseWork == nil else { return }
-        // The full board gets a longer grace period than the peek: leaving
-        // it is more likely to be a reach for something nearby.
-        let delay: TimeInterval = presentation.mode == .expanded ? 0.45 : 0.35
+        let delay: TimeInterval = 0.35
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.collapseWork = nil
-            guard self.presentation.mode == .peek || self.presentation.mode == .expanded else { return }
+            guard self.presentation.mode == .peek else { return }
             guard !self.pointerIsOverIsland() else { return }
             self.setMode(.collapsed)
         }
@@ -456,20 +404,13 @@ final class IslandController {
 }
 
 enum IslandAlertRestore {
-    /// After an alert: a board that was open reopens only while the
-    /// pointer is over where it stood; an interrupted hover returns to
-    /// hover while the pointer still rests on the island; otherwise a
-    /// pointer resting on the island gets the peek glance, and no
-    /// pointer means fully shut.
+    /// After an alert: an interrupted hover returns to hover while the
+    /// pointer still rests on the island; otherwise a pointer resting on
+    /// the island gets the peek glance, and no pointer means fully shut.
     static func restoreMode(
-        wasExpanded: Bool,
         wasHovering: Bool = false,
-        pointerOverLiveIsland: Bool,
-        pointerOverRestoreRect: Bool
+        pointerOverLiveIsland: Bool
     ) -> IslandMode {
-        if wasExpanded, pointerOverRestoreRect || pointerOverLiveIsland {
-            return .expanded
-        }
         if wasHovering {
             return pointerOverLiveIsland ? .hover : .collapsed
         }
@@ -479,14 +420,12 @@ enum IslandAlertRestore {
     /// Whether the island stays open at all after the alert (peek and
     /// hover count).
     static func shouldExpand(
-        wasExpanded: Bool,
-        pointerOverLiveIsland: Bool,
-        pointerOverRestoreRect: Bool
+        wasHovering: Bool = false,
+        pointerOverLiveIsland: Bool
     ) -> Bool {
         restoreMode(
-            wasExpanded: wasExpanded,
-            pointerOverLiveIsland: pointerOverLiveIsland,
-            pointerOverRestoreRect: pointerOverRestoreRect
+            wasHovering: wasHovering,
+            pointerOverLiveIsland: pointerOverLiveIsland
         ) != .collapsed
     }
 }
