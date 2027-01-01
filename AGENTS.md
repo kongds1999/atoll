@@ -34,6 +34,11 @@ Atoll 是原生 SwiftUI + AppKit 的本地 macOS agent 任务看板，运行环�
 - 坐标换算集中在 `NotchMetrics.islandRect(inPanel:size:)` 一处（AppKit 左下原点），hover / click / scroll / passthrough 共用，禁止各处自算。
 - 几何尺寸函数集中在 `NotchMetrics.targetSize(for:)` 与面板尺寸函数；改尺寸公式时同步改 `AtollTests` 的 `NotchGeometryTests`（collapsed = 刘海 + 72、hover 只比 collapsed 大一点、面板与 mode 无关且容得下 peek/alert、面板与岛矩形顶边齐屏顶等不变量必须保持）。
 
+## 主窗口与菜单栏图标
+
+- 主看板窗口的 frame 归用户：启动时用 `setFrameAutosaveName("AtollBoardWindow")` 绑定并恢复上次大小/位置，之后任何代码（尤其从岛打开主页面）都不得 `setFrame` 把它撑满屏幕。首次启动用 scene 的 defaultSize。
+- 菜单栏图标用 `Assets.xcassets/MenuBarIcon` 模板图（岛药丸 + 状态点 + 两行看板，与 Dock 图标同母题、单色自适应菜单栏），不要换回系统符号。
+
 ## 验证
 
 - 编译与测试只能在带刘海的 Mac 上完成：`xcodebuild -scheme Atoll -destination 'platform=macOS' test`，运行 `./Scripts/run.sh`。在 Linux 上改代码时不要声称编译通过，交付时列明真机验证项。
