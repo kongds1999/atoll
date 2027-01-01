@@ -107,8 +107,17 @@ struct TaskDetailView: View {
             }
             .scrollIndicators(.automatic)
             .atollOverlayScrollers()
+            .background(DetailEscapeMonitor(store: store))
             .onAppear { sync(task) }
             .onChange(of: task.id) { _, _ in sync(task) }
+            .onChange(of: task.session) { previous, current in
+                // Follow agent bindings without discarding an in-progress manual edit.
+                guard sessionID == (previous?.id ?? ""),
+                      sessionTitle == (previous?.title ?? ""),
+                      sessionURL == (previous?.url ?? ""),
+                      source == (previous?.source ?? .grokBuild) else { return }
+                syncSession(current)
+            }
             .onChange(of: task.detail) { oldValue, newValue in
                 if detail == oldValue {
                     detail = newValue
@@ -207,10 +216,14 @@ struct TaskDetailView: View {
     private func sync(_ task: BoardTask) {
         progress = task.progress
         detail = task.detail
-        sessionID = task.session?.id ?? ""
-        sessionTitle = task.session?.title ?? ""
-        sessionURL = task.session?.url ?? ""
-        source = task.session?.source ?? .grokBuild
+        syncSession(task.session)
+    }
+
+    private func syncSession(_ session: AgentSession?) {
+        sessionID = session?.id ?? ""
+        sessionTitle = session?.title ?? ""
+        sessionURL = session?.url ?? ""
+        source = session?.source ?? .grokBuild
     }
 
     private func saveProgress(_ task: BoardTask) {
@@ -235,5 +248,36 @@ struct TaskDetailView: View {
             lastActivityAt: Date()
         )
         _ = try? store.update(id: task.id, patch: TaskPatch(session: session))
+    }
+}
+
+// A focused search field can consume Escape before a SwiftUI cancel shortcut.
+private struct DetailEscapeMonitor: NSViewRepresentable {
+    let store: BoardStore
+
+    final class Coordinator {
+        var monitor: Any?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak view, weak store] event in
+            guard event.keyCode == 53,
+                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+                  let window = view?.window, window === event.window, window.isKeyWindow,
+                  window.attachedSheet == nil, window.sheetParent == nil,
+                  let store, store.selectedTaskID != nil else { return event }
+            store.selectedTaskID = nil
+            return nil
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        if let monitor = coordinator.monitor { NSEvent.removeMonitor(monitor) }
     }
 }

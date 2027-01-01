@@ -2,35 +2,26 @@ import SwiftUI
 
 struct BoardView: View {
     @Bindable var store: BoardStore
+    @Binding var visibility: NavigationSplitViewVisibility
     @State private var showingComposer = false
     @State private var query = ""
-    @State private var expandedEmptyColumns: Set<TaskStatus> = []
+    @State private var columns = BoardColumns()
     @State private var lastSelectedTaskID: UUID?
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
+        let matches = filtered(store.tasks)
+        let tasks = Dictionary(grouping: matches, by: \.status)
+        NavigationSplitView(columnVisibility: $visibility) {
+            sidebar(tasks)
         } detail: {
-            ZStack(alignment: .trailing) {
-                board
-                if store.selectedTask != nil {
-                    TaskDetailPanel(store: store)
-                        .transition(.move(edge: .trailing))
-                        .zIndex(1)
+            board(tasks)
+                .overlay(alignment: .trailing) {
+                    if store.selectedTask != nil {
+                        TaskDetailPanel(store: store)
+                            .transition(.move(edge: .trailing))
+                    }
                 }
-            }
-            .animation(.spring(response: 0.36, dampingFraction: 0.78), value: store.selectedTaskID)
-            .onExitCommand {
-                store.selectedTaskID = nil
-            }
-            .atollOverlayEscape(isActive: store.selectedTaskID != nil) {
-                store.selectedTaskID = nil
-            }
-            .onChange(of: store.selectedTaskID) { _, newValue in
-                if let newValue {
-                    lastSelectedTaskID = newValue
-                }
-            }
+                .animation(.spring(response: 0.36, dampingFraction: 0.78), value: store.selectedTask != nil)
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
@@ -43,11 +34,13 @@ struct BoardView: View {
                 .help("新建任务")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button(action: toggleDetailSidebar) {
+                Button {
+                    toggleDetail(in: matches)
+                } label: {
                     Image(systemName: "sidebar.right")
                 }
-                .help("切换详情浮层")
-                .disabled(store.tasks.isEmpty)
+                .help(store.selectedTask == nil ? "显示详情" : "关闭详情")
+                .disabled(store.selectedTask == nil && matches.isEmpty)
             }
         }
         .searchable(text: $query, prompt: "搜索编号、标题或会话")
@@ -62,7 +55,8 @@ struct BoardView: View {
                 AppRuntime.placeDetailToggleTrailing()
             }
         }
-        .onChange(of: store.selectedTaskID) { _, _ in
+        .onChange(of: store.selectedTaskID, initial: true) { _, id in
+            if let id { lastSelectedTaskID = id }
             DispatchQueue.main.async {
                 AppRuntime.applyOverlayScrollers()
                 AppRuntime.placeDetailToggleTrailing()
@@ -70,74 +64,75 @@ struct BoardView: View {
         }
     }
 
-    private var sidebar: some View {
-        List {
-            Section("看板") {
-                ForEach(TaskStatus.boardOrder) { status in
-                    HStack {
-                        StatusDot(status: status)
-                        Text(status.title)
-                        Spacer()
-                        Text("\(store.count(in: status))")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+    private func sidebar(_ tasks: [TaskStatus: [BoardTask]]) -> some View {
+        List(TaskStatus.boardOrder) { status in
+            Button {
+                toggleColumn(status)
+            } label: {
+                HStack {
+                    StatusDot(status: status)
+                    Text(status.title)
+                    Spacer()
+                    Text("\(tasks[status]?.count ?? 0)")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("切换右侧「\(status.title)」列的展开或收起")
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 168, ideal: 180)
     }
 
-    private var board: some View {
-        GeometryReader { proxy in
-            let groups = columnGroups()
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(groups) { group in
-                    if group.collapsed {
-                        CompactColumnStack(statuses: group.statuses) { status in
-                            expandedEmptyColumns.insert(status)
-                        }
-                        .layoutPriority(1)
-                    } else if let status = group.statuses.first {
-                        ColumnView(
-                            status: status,
-                            tasks: filtered(store.tasks(in: status)),
-                            selectedID: store.selectedTaskID,
-                            canCollapse: store.count(in: status) == 0,
-                            onCollapse: { expandedEmptyColumns.remove(status) },
-                            onSelect: { store.selectedTaskID = $0.id },
-                            onMove: { task, next in
-                                _ = try? store.move(id: task.id, to: next)
+    private func board(_ tasks: [TaskStatus: [BoardTask]]) -> some View {
+        let groups = columns.groups(count: store.count(in:))
+        return HStack(alignment: .top, spacing: 8) {
+            ForEach(groups) { group in
+                if group.collapsed {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(group.statuses) { status in
+                            ColumnButton(status: status, count: tasks[status]?.count ?? 0, expanded: false, compact: true) {
+                                toggleColumn(status)
                             }
-                        )
+                            .font(.system(size: 13, weight: .semibold))
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
                     }
+                    .frame(width: 160, alignment: .top)
+                    .layoutPriority(1)
+                } else if let status = group.statuses.first {
+                    ColumnView(
+                        status: status,
+                        tasks: (tasks[status] ?? []).sorted { $0.updatedAt > $1.updatedAt },
+                        selectedID: store.selectedTaskID,
+                        onCollapse: { toggleColumn(status) },
+                        onSelect: { store.selectedTaskID = store.selectedTaskID == $0.id ? nil : $0.id },
+                        onMove: { task, next in
+                            _ = try? store.move(id: task.id, to: next)
+                        }
+                    )
                 }
             }
-            .padding(10)
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .animation(.spring(response: 0.32, dampingFraction: 0.86), value: groups.map(\.id))
-            .onChange(of: store.tasks.map(\.status)) { _, _ in
-                expandedEmptyColumns = expandedEmptyColumns.filter { store.count(in: $0) == 0 }
-            }
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color(nsColor: .windowBackgroundColor))
+        .animation(.spring(response: 0.32, dampingFraction: 0.86), value: groups)
     }
 
-    private func toggleDetailSidebar() {
-        if store.selectedTaskID != nil {
+    private func toggleColumn(_ status: TaskStatus) {
+        columns.toggle(status, count: store.count(in: status))
+    }
+
+    private func toggleDetail(in matches: [BoardTask]) {
+        if store.selectedTask != nil {
             store.selectedTaskID = nil
-            return
+        } else {
+            let last = matches.first { $0.id == lastSelectedTaskID }
+            store.selectedTaskID = (last ?? matches.first)?.id
         }
-        if let lastSelectedTaskID, store.tasks.contains(where: { $0.id == lastSelectedTaskID }) {
-            store.selectedTaskID = lastSelectedTaskID
-            return
-        }
-        store.selectedTaskID = store.tasks.first?.id
-    }
-
-    private func columnGroups() -> [BoardColumnGroup] {
-        BoardColumns.groups(count: store.count(in:), expandedEmpty: expandedEmptyColumns)
     }
 
     private func filtered(_ tasks: [BoardTask]) -> [BoardTask] {
@@ -153,38 +148,36 @@ struct BoardView: View {
     }
 }
 
-private struct CompactColumnStack: View {
-    var statuses: [TaskStatus]
-    var onExpand: (TaskStatus) -> Void
+private struct ColumnButton: View {
+    let status: TaskStatus
+    let count: Int
+    let expanded: Bool
+    var compact = false
+    let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(statuses) { status in
-                Button {
-                    onExpand(status)
-                } label: {
-                    HStack(spacing: 8) {
-                        StatusDot(status: status)
-                        Text(status.title)
-                            .font(.system(size: 13, weight: .semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text("0")
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .frame(width: 148, alignment: .leading)
-                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .focusEffectDisabled()
-                .help("展开 \(status.title)")
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 10)
+                StatusDot(status: status)
+                Text(status.title)
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Text("\(count)")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
+            .frame(maxWidth: .infinity, minHeight: 22)
+            .padding(.horizontal, compact ? 10 : 0)
+            .padding(.vertical, compact ? 6 : 0)
+            .contentShape(Rectangle())
         }
-        .frame(width: 148, alignment: .top)
+        .buttonStyle(.plain)
+        .accessibilityValue(expanded ? "已展开" : "已收起")
+        .help((expanded ? "收起 " : "展开 ") + status.title)
     }
 }
 
@@ -192,30 +185,15 @@ private struct ColumnView: View {
     var status: TaskStatus
     var tasks: [BoardTask]
     var selectedID: UUID?
-    var canCollapse: Bool
     var onCollapse: () -> Void
     var onSelect: (BoardTask) -> Void
     var onMove: (BoardTask, TaskStatus) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                StatusDot(status: status)
-                Text(status.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Spacer()
-                Text("\(tasks.count)")
-                    .font(.system(size: 12, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                if canCollapse { onCollapse() }
-            }
-            .help(canCollapse ? "折叠 \(status.title)" : "")
+            ColumnButton(status: status, count: tasks.count, expanded: true, action: onCollapse)
+                .font(.system(size: 13, weight: .semibold))
+                .padding(.horizontal, 4)
 
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -226,9 +204,12 @@ private struct ColumnView: View {
                             .frame(maxWidth: .infinity, minHeight: 72)
                     } else {
                         ForEach(tasks) { task in
-                            TaskCardView(task: task, selected: task.id == selectedID)
-                                .onTapGesture { onSelect(task) }
-                                .contextMenu {
+                            Button { onSelect(task) } label: {
+                                TaskCardView(task: task, selected: task.id == selectedID)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
                                 ForEach(TaskStatus.boardOrder) { next in
                                     if next != task.status {
                                         Button("移到 \(next.title)") {

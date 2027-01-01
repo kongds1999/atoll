@@ -21,7 +21,6 @@ final class IslandPresentation {
     /// never relayouts (or scales) mid-morph.
     var peekSize: CGSize
     var alertSize: CGSize
-    var expandedSize: CGSize
 
     /// Live shape size, written back by the view on every geometry change
     /// during a morph. The view itself must never read this — observation
@@ -39,7 +38,6 @@ final class IslandPresentation {
         self.targetSize = metrics.collapsedSize
         self.peekSize = metrics.peekSize(rows: 0)
         self.alertSize = metrics.alertSize
-        self.expandedSize = metrics.expandedSize(tallestColumn: 0, openColumns: 0, emptyColumns: 0)
         self.currentSize = metrics.collapsedSize
     }
 
@@ -53,8 +51,6 @@ final class IslandPresentation {
             return peekSize
         case .alerting:
             return alertSize
-        case .expanded:
-            return expandedSize
         }
     }
 }

@@ -3,13 +3,14 @@ import Foundation
 enum MCPStdio {
     static func run() throws {
         let stdin = FileHandle.standardInput
+        var context = MCPClientContext(environment: ProcessInfo.processInfo.environment)
         var buffer = Data()
         while true {
             let chunk = stdin.availableData
             if chunk.isEmpty { break }
             buffer.append(chunk)
             while let message = nextMessage(from: &buffer) {
-                if let response = try forward(message.body) {
+                if let response = try forward(message.body, context: &context) {
                     write(response, framed: message.framed)
                 }
             }
@@ -57,12 +58,14 @@ enum MCPStdio {
         return 0
     }
 
-    private static func forward(_ message: Data) throws -> Data? {
+    private static func forward(_ message: Data, context: inout MCPClientContext) throws -> Data? {
         let object = (try? JSONSerialization.jsonObject(with: message)) as? [String: Any]
         let parsed = object != nil
         let isNotification = parsed && (object?["id"] == nil || object?["id"] is NSNull)
         do {
-            let (status, data) = try post(message)
+            let prepared = object.flatMap { context.prepare($0) }
+            let body = try prepared.map { try JSONSerialization.data(withJSONObject: $0) } ?? message
+            let (status, data) = try post(body)
             if isNotification || status == 202 || data.isEmpty {
                 return nil
             }

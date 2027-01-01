@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Atoll
 
@@ -10,7 +11,7 @@ final class BoardColumnsTests: XCTestCase {
             .done: 3,
             .canceled: 0
         ]
-        let groups = BoardColumns.groups(count: { counts[$0] ?? 0 })
+        let groups = BoardColumns().groups(count: { counts[$0] ?? 0 })
         XCTAssertEqual(groups.map(\.collapsed), [false, false, false, true])
         XCTAssertEqual(groups.dropLast().flatMap(\.statuses), [.queued, .inProgress, .done])
         XCTAssertEqual(groups.last?.statuses, [.forReview, .canceled])
@@ -24,22 +25,89 @@ final class BoardColumnsTests: XCTestCase {
             .done: 1,
             .canceled: 0
         ]
-        let groups = BoardColumns.groups(count: { counts[$0] ?? 0 }, expandedEmpty: [.canceled])
+        var columns = BoardColumns()
+        columns.toggle(.canceled, count: 0)
+        let groups = columns.groups(count: { counts[$0] ?? 0 })
         XCTAssertEqual(groups.map(\.collapsed), [false, false, false, false, false])
         XCTAssertEqual(groups.flatMap(\.statuses), TaskStatus.boardOrder)
     }
 
-    func testIslandKeepsEmptyColumnsOffTheOpenRow() {
-        let counts: [TaskStatus: Int] = [
-            .queued: 4,
-            .inProgress: 2,
-            .forReview: 1,
-            .done: 3,
-            .canceled: 0
-        ]
-        let split = BoardColumns.islandSplit(count: { counts[$0] ?? 0 })
-        XCTAssertEqual(split.open, [.queued, .inProgress, .forReview, .done])
-        XCTAssertEqual(split.empty, [.canceled])
+    func testNonemptyColumnsCanCollapseAndReopenInOrder() {
+        var columns = BoardColumns()
+        for status in TaskStatus.boardOrder {
+            columns.toggle(status, count: 2)
+        }
+        XCTAssertEqual(columns.groups { _ in 2 }, [BoardColumnGroup(statuses: TaskStatus.boardOrder, collapsed: true)])
+        columns.toggle(.done, count: 2)
+        columns.toggle(.queued, count: 2)
+        let groups = columns.groups { _ in 2 }
+        XCTAssertEqual(groups.map(\.statuses), [[.queued], [.done], [.inProgress, .forReview, .canceled]])
+    }
+
+    func testOnlyUntouchedColumnsFollowTaskCountChanges() {
+        var columns = BoardColumns()
+        columns.toggle(.queued, count: 1)
+        columns.toggle(.done, count: 0)
+        for count in [0, 2, 0] {
+            XCTAssertFalse(columns.isExpanded(.queued, count: count))
+            XCTAssertTrue(columns.isExpanded(.done, count: count))
+            XCTAssertEqual(columns.isExpanded(.forReview, count: count), count > 0)
+        }
+    }
+}
+
+@MainActor
+final class TaskDetailTests: XCTestCase {
+    func testEscapeClosesDetailFromNotesAndSearch() async throws {
+        let database = try BoardDatabase(path: ":memory:")
+        defer { database.close() }
+        let store = BoardStore(database: database)
+        let task = try store.create(TaskDraft(title: "编辑备注"))
+        store.selectedTaskID = task.id
+        let host = NSHostingView(rootView: BoardView(store: store, visibility: .constant(.all)))
+        let window = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 1080, height: 730),
+            styleMask: [.titled, .resizable, .nonactivatingPanel], backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        for _ in 0..<50 where !window.isKeyWindow {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertTrue(window.isKeyWindow)
+        host.layoutSubtreeIfNeeded()
+
+        let notes = try XCTUnwrap(textView(in: host))
+        XCTAssertTrue(window.makeFirstResponder(notes))
+        notes.insertText("备注", replacementRange: notes.selectedRange())
+        XCTAssertTrue(window.firstResponder === notes)
+        try sendEscape(to: window)
+        XCTAssertNil(store.selectedTaskID)
+
+        store.selectedTaskID = task.id
+        let search = try XCTUnwrap(window.toolbar?.items.compactMap { $0 as? NSSearchToolbarItem }.first?.searchField)
+        XCTAssertTrue(window.makeFirstResponder(search))
+        try sendEscape(to: window)
+        XCTAssertNil(store.selectedTaskID)
+    }
+
+    private func textView(in view: NSView) -> NSTextView? {
+        if let text = view as? NSTextView, text.isEditable, !text.isFieldEditor { return text }
+        for child in view.subviews {
+            if let text = textView(in: child) { return text }
+        }
+        return nil
+    }
+
+    private func sendEscape(to window: NSWindow) throws {
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53
+        ))
+        NSApp.sendEvent(event)
     }
 }
 
@@ -52,7 +120,7 @@ final class NotchGeometryTests: XCTestCase {
             hasPhysicalNotch: true,
             notchWidth: 200,
             notchHeight: 38,
-            collapsedSize: CGSize(width: 356, height: 38)
+            collapsedSize: CGSize(width: 272, height: 42) // notch 200 + 72 of wing, 38 + 4
         )
     }
 
@@ -66,17 +134,19 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertLessThanOrEqual(hover.height - metrics.collapsedSize.height, 10)
     }
 
-    func testPeekStaysCompactAndNarrowerThanMultiColumnBoard() {
+    func testCollapsedIsBarelyWiderThanTheNotch() {
+        let metrics = notchedMetrics()
+        // Notch plus one small symmetric wing per side, a touch taller
+        // than the housing — not the old long bar with title and count.
+        XCTAssertEqual(metrics.collapsedSize.width, metrics.notchWidth + 72)
+        XCTAssertEqual(metrics.collapsedSize.height, metrics.notchHeight + 4)
+    }
+
+    func testPeekStaysCompact() {
         let metrics = notchedMetrics()
         let peek = metrics.targetSize(for: .peek, peekRows: 3)
-        let board = metrics.targetSize(
-            for: .expanded,
-            tallestColumn: 3,
-            openColumns: 4,
-            emptyColumns: 1
-        )
         XCTAssertLessThanOrEqual(peek.width, metrics.screenFrame.width - 48)
-        XCTAssertLessThan(peek.width, board.width)
+        XCTAssertEqual(peek.width, 500, accuracy: 1)
     }
 
     func testPeekHeightGrowsWithRows() {
@@ -88,17 +158,6 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertLessThan(two, three)
         // Rows past the cap do not keep growing the island.
         XCTAssertEqual(metrics.peekSize(rows: 9).height, three)
-    }
-
-    func testSingleColumnBoardHasNoScreenFractionFloor() {
-        let metrics = notchedMetrics()
-        let board = metrics.targetSize(
-            for: .expanded,
-            tallestColumn: 1,
-            openColumns: 1,
-            emptyColumns: 4
-        )
-        XCTAssertLessThan(board.width, metrics.screenFrame.width * 0.62)
     }
 
     func testAlertAndPeekAreTheSameSizeClass() {
@@ -120,8 +179,7 @@ final class NotchGeometryTests: XCTestCase {
             metrics.targetSize(for: .collapsed),
             metrics.targetSize(for: .hover),
             metrics.targetSize(for: .peek, peekRows: 3),
-            metrics.targetSize(for: .alerting),
-            metrics.targetSize(for: .expanded, tallestColumn: 3, openColumns: 5, emptyColumns: 0)
+            metrics.targetSize(for: .alerting)
         ]
         for size in sizes {
             XCTAssertLessThanOrEqual(size.width + NotchMetrics.shadowPad * 2, panel.width)

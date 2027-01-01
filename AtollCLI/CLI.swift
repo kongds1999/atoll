@@ -29,7 +29,7 @@ struct AtollCLI {
             if let progress = optionalFlag(args, "--progress") { body["progress"] = progress }
             if let detail = optionalFlag(args, "--detail") { body["detail"] = detail }
             if let status = optionalFlag(args, "--status") { body["status"] = status }
-            if let session = sessionBody(args) { body["session"] = session }
+            body["session"] = sessionBody(args) ?? currentSession()
             print(try request(method: "POST", path: "/v1/tasks", json: body))
         case "show":
             let number = try numberArg(args)
@@ -37,7 +37,9 @@ struct AtollCLI {
         case "move":
             let number = try numberArg(args)
             let status = try flag(args, "--to")
-            print(try request(method: "POST", path: "/v1/tasks/\(number)/status", json: ["status": status]))
+            var body: [String: Any] = ["status": status]
+            body["sessionIfUnbound"] = currentSession()
+            print(try request(method: "PATCH", path: "/v1/tasks/\(number)", json: body))
         case "update":
             let number = try numberArg(args)
             var body: [String: Any] = [:]
@@ -45,7 +47,7 @@ struct AtollCLI {
             if let progress = optionalFlag(args, "--progress") { body["progress"] = progress }
             if let detail = optionalFlag(args, "--detail") { body["detail"] = detail }
             if let status = optionalFlag(args, "--status") { body["status"] = status }
-            if let session = sessionBody(args) { body["session"] = session }
+            body["sessionIfUnbound"] = sessionBody(args) ?? currentSession()
             print(try request(method: "PATCH", path: "/v1/tasks/\(number)", json: body))
         case "bind":
             let number = try numberArg(args)
@@ -100,7 +102,7 @@ struct AtollCLI {
     }
 
     static func sessionBody(_ args: [String]) -> [String: Any]? {
-        guard let id = optionalFlag(args, "--session") else { return nil }
+        guard let id = AgentIdentity.nonempty(optionalFlag(args, "--session")) else { return nil }
         var session: [String: Any] = [
             "id": id,
             "title": optionalFlag(args, "--session-title") ?? id,
@@ -115,6 +117,12 @@ struct AtollCLI {
             session["status"] = status
         }
         return session
+    }
+
+    static func currentSession() -> [String: Any]? {
+        guard let identity = AgentIdentity.from(environment: ProcessInfo.processInfo.environment) else { return nil }
+        return ["id": identity.id, "title": identity.id, "source": identity.source.rawValue,
+                "lastActivityAt": Date().ISO8601Format()]
     }
 
     static func request(method: String, path: String, json: [String: Any]? = nil, authorized: Bool = true) throws -> String {

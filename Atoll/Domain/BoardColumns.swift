@@ -10,36 +10,32 @@ struct BoardColumnGroup: Equatable, Identifiable {
     }
 }
 
-enum BoardColumns {
-    static func groups(
-        count: (TaskStatus) -> Int,
-        expandedEmpty: Set<TaskStatus> = []
-    ) -> [BoardColumnGroup] {
+struct BoardColumns {
+    // Untouched columns follow their contents. A user's choice survives task updates.
+    private var expansion: [TaskStatus: Bool] = [:]
+
+    func isExpanded(_ status: TaskStatus, count: Int) -> Bool {
+        expansion[status] ?? (count > 0)
+    }
+
+    mutating func toggle(_ status: TaskStatus, count: Int) {
+        expansion[status] = !isExpanded(status, count: count)
+    }
+
+    func groups(count: (TaskStatus) -> Int) -> [BoardColumnGroup] {
         var groups: [BoardColumnGroup] = []
-        var collapsedEmpty: [TaskStatus] = []
+        var collapsed: [TaskStatus] = []
         for status in TaskStatus.boardOrder {
-            if count(status) == 0 && !expandedEmpty.contains(status) {
-                collapsedEmpty.append(status)
-            } else {
+            if isExpanded(status, count: count(status)) {
                 groups.append(BoardColumnGroup(statuses: [status], collapsed: false))
+            } else {
+                collapsed.append(status)
             }
         }
-        if !collapsedEmpty.isEmpty {
-            groups.append(BoardColumnGroup(statuses: collapsedEmpty, collapsed: true))
+        if !collapsed.isEmpty {
+            groups.append(BoardColumnGroup(statuses: collapsed, collapsed: true))
         }
         return groups
     }
 
-    static func islandSplit(count: (TaskStatus) -> Int) -> (open: [TaskStatus], empty: [TaskStatus]) {
-        var open: [TaskStatus] = []
-        var empty: [TaskStatus] = []
-        for status in TaskStatus.boardOrder {
-            if count(status) == 0 {
-                empty.append(status)
-            } else {
-                open.append(status)
-            }
-        }
-        return (open, empty)
-    }
 }

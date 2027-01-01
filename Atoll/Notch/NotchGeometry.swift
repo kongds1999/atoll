@@ -17,11 +17,15 @@ struct NotchMetrics: Equatable {
     /// for the SwiftUI shadow (radius 18, y offset 6). No pad at the top:
     /// the shape's top edge is flush with the screen's top edge.
     static let shadowPad: CGFloat = 36
+    /// Inverse (concave) top corner radius for the open modes. Every mode
+    /// flares into the screen's top edge this way — Alcove-style, no
+    /// convex pill corners at the top in any mode.
     static let inverseRadius: CGFloat = 16
-    /// Left wing holds the status mark and stays close to the notch so it does not cover app menus.
-    static let collapsedLeftWing: CGFloat = 44
-    /// Right wing holds the truncated title and the active count, clear of the camera housing.
-    static let collapsedRightWing: CGFloat = 112
+    /// Symmetric wing on each side of the notch in the collapsed island:
+    /// just enough room for the status dot on the left and, on hover, the
+    /// active count on the right. The collapsed island is the notch plus
+    /// a hint of wing, not a long bar.
+    static let compactWing: CGFloat = 36
 
     var screenFrame: CGRect
     var visibleFrame: CGRect
@@ -29,14 +33,6 @@ struct NotchMetrics: Equatable {
     var notchWidth: CGFloat
     var notchHeight: CGFloat
     var collapsedSize: CGSize
-
-    var collapsedLeftSlot: CGFloat {
-        max(Self.collapsedLeftWing - 12, 16)
-    }
-
-    var collapsedRightSlot: CGFloat {
-        max(Self.collapsedRightWing - 12, 48)
-    }
 
     /// Distance from the island's top edge to open content. Counted once:
     /// the camera housing height plus a small gap, or a plain inset on
@@ -62,9 +58,13 @@ struct NotchMetrics: Equatable {
         }
 
         let notchHeight = hasNotch ? topInset : menuBarHeight
+        // Collapsed is the notch plus one small wing per side, and a
+        // touch taller than the housing so the shape reads as an island
+        // around it. Without a notch the same formula gives a 240x32
+        // pill (168 fallback notch + 72 of wing).
         let collapsed = CGSize(
-            width: hasNotch ? notchWidth + Self.collapsedLeftWing + Self.collapsedRightWing : 228,
-            height: hasNotch ? notchHeight : 32
+            width: notchWidth + Self.compactWing * 2,
+            height: hasNotch ? notchHeight + 4 : 32
         )
 
         return NotchMetrics(
@@ -80,8 +80,9 @@ struct NotchMetrics: Equatable {
     // MARK: - Per-mode island sizes
 
     /// Alcove-style hover: the island breathes out a little around the
-    /// notch — wider and taller, same content — so it reads as alive
-    /// without opening anything.
+    /// notch — wider and taller, status dot unmoved, active count fades
+    /// into the right wing — so it reads as alive without opening
+    /// anything.
     var hoverSize: CGSize {
         CGSize(
             width: min(collapsedSize.width + 28, screenFrame.width - 24),
@@ -112,38 +113,10 @@ struct NotchMetrics: Equatable {
         return CGSize(width: width, height: height)
     }
 
-    func expandedSize(tallestColumn: Int, openColumns: Int, emptyColumns: Int) -> CGSize {
-        let emptyWidth: CGFloat = emptyColumns > 0 ? 126 : 0
-        let columnWidth: CGFloat = 176
-        let gaps = CGFloat(max(openColumns + (emptyColumns > 0 ? 1 : 0) - 1, 0)) * 8
-        let columnsWidth = CGFloat(max(openColumns, 1)) * columnWidth + emptyWidth + gaps
-        // Content padding is inverseRadius + 12 on each side. Fit the
-        // columns that actually exist — no screen-fraction floor, so a
-        // one-column board stays a small island — capped at 980.
-        let fitted = columnsWidth + (Self.inverseRadius + 12) * 2
-        let width = min(max(fitted, 380), min(screenFrame.width - 24, 980))
-        // Glanceable mini-board: three cards, the rest scroll inside the
-        // column. Column height = padding 16 + column header ~16 + gap 8
-        // + cards (~84 each, 6 apart); island adds topInset, the 26pt
-        // header row, a 10pt gap and 12pt bottom padding.
-        let rows = CGFloat(min(max(tallestColumn, 1), 3))
-        let columnHeight = 16 + 16 + 8 + rows * 84 + (rows - 1) * 6
-        let content = topInset + 26 + 10 + columnHeight + 12
-        let gapAboveDock: CGFloat = 18
-        let available = max(screenFrame.maxY - visibleFrame.minY - gapAboveDock, collapsedSize.height + 96)
-        let height = min(max(content, 260), available)
-        return CGSize(width: width, height: height)
-    }
-
-    /// The island size a mode morphs to. Store-derived counts only matter
-    /// for peek (priority rows) and expanded (columns).
-    func targetSize(
-        for mode: IslandMode,
-        peekRows: Int = 0,
-        tallestColumn: Int = 0,
-        openColumns: Int = 0,
-        emptyColumns: Int = 0
-    ) -> CGSize {
+    /// The island size a mode morphs to. The only store-derived count
+    /// that matters is peek's priority rows: the island has exactly one
+    /// open page (the glance); the full board lives in the main window.
+    func targetSize(for mode: IslandMode, peekRows: Int = 0) -> CGSize {
         switch mode {
         case .collapsed:
             return collapsedSize
@@ -153,24 +126,21 @@ struct NotchMetrics: Equatable {
             return peekSize(rows: peekRows)
         case .alerting:
             return alertSize
-        case .expanded:
-            return expandedSize(
-                tallestColumn: tallestColumn,
-                openColumns: openColumns,
-                emptyColumns: emptyColumns
-            )
         }
     }
 
     // MARK: - Fixed panel
 
-    /// Largest island the panel must ever contain: full expanded width,
-    /// and the expanded height with a full three-card column (which is
-    /// already capped above the Dock).
+    /// Largest island the panel must ever contain: the full peek glance
+    /// (three rows) or an alert, whichever is bigger per axis. With the
+    /// island's single open page this is about 500pt wide — the panel
+    /// shrank a lot when the in-island board went away.
     var maxIslandSize: CGSize {
-        CGSize(
-            width: min(screenFrame.width - 24, 980),
-            height: expandedSize(tallestColumn: 3, openColumns: 1, emptyColumns: 0).height
+        let peek = peekSize(rows: 3)
+        let alert = alertSize
+        return CGSize(
+            width: max(peek.width, alert.width),
+            height: max(peek.height, alert.height)
         )
     }
 

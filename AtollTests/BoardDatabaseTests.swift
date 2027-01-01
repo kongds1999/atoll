@@ -64,6 +64,18 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(fetched.session?.url, "https://cursor.com/agents/bc-test-session")
     }
 
+    func testCLIUpdateOnlyBindsUnboundTask() throws {
+        let task = try database.create(TaskDraft(title: "CLI"))
+        let json = #"{"status":"in_progress","sessionIfUnbound":{"id":"thread","title":"thread","source":"codex","lastActivityAt":"2027-01-01T12:00:00Z"}}"#
+        var patch = try JSONDecoder.atoll.decode(TaskPatch.self, from: Data(json.utf8))
+        let (started, _) = try database.update(id: task.id, patch: patch)
+        XCTAssertEqual(started.session?.id, "thread")
+        XCTAssertEqual(started.status, .inProgress)
+        patch.sessionIfUnbound?.id = "other"
+        let (updated, _) = try database.update(id: task.id, patch: patch)
+        XCTAssertEqual(updated.session?.id, "thread")
+    }
+
     func testNotesAndUnknownAgentFallback() throws {
         let session = AgentSession(
             id: "codex-1",
@@ -85,37 +97,30 @@ final class BoardDatabaseTests: XCTestCase {
         XCTAssertEqual(SessionSource.parse("some-new-agent"), .custom)
     }
 
-    func testCollapsedAlertDoesNotExpandFromBoardBounds() {
+    func testAlertLandsWhereThePointerIs() {
+        // No pointer on the island: the alert shuts fully.
         XCTAssertFalse(
-            IslandAlertRestore.shouldExpand(
-                wasExpanded: false,
-                pointerOverLiveIsland: false,
-                pointerOverRestoreRect: true
-            )
+            IslandAlertRestore.shouldExpand(pointerOverLiveIsland: false)
         )
+        // Pointer resting on the island: it stays open as the peek glance.
         XCTAssertTrue(
-            IslandAlertRestore.shouldExpand(
-                wasExpanded: false,
-                pointerOverLiveIsland: true,
-                pointerOverRestoreRect: false
-            )
+            IslandAlertRestore.shouldExpand(pointerOverLiveIsland: true)
+        )
+        XCTAssertEqual(
+            IslandAlertRestore.restoreMode(pointerOverLiveIsland: true),
+            .peek
         )
     }
 
-    func testExpandedAlertRestoresFromCurrentBoardBounds() {
-        XCTAssertTrue(
-            IslandAlertRestore.shouldExpand(
-                wasExpanded: true,
-                pointerOverLiveIsland: false,
-                pointerOverRestoreRect: true
-            )
+    func testAlertInterruptedHoverReturnsToHover() {
+        // An alert must not promote a hover into a peek unasked.
+        XCTAssertEqual(
+            IslandAlertRestore.restoreMode(wasHovering: true, pointerOverLiveIsland: true),
+            .hover
         )
-        XCTAssertFalse(
-            IslandAlertRestore.shouldExpand(
-                wasExpanded: true,
-                pointerOverLiveIsland: false,
-                pointerOverRestoreRect: false
-            )
+        XCTAssertEqual(
+            IslandAlertRestore.restoreMode(wasHovering: true, pointerOverLiveIsland: false),
+            .collapsed
         )
     }
 

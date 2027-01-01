@@ -4,14 +4,21 @@ import SwiftUI
 @main
 struct AtollApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
 
     var body: some Scene {
         Window("Atoll", id: "board") {
-            BoardView(store: AppRuntime.shared.store)
+            BoardView(store: AppRuntime.shared.store, visibility: $sidebarVisibility)
                 .frame(minWidth: 1080, minHeight: 680)
         }
         .defaultSize(width: 1280, height: 760)
         .commands {
+            CommandGroup(replacing: .sidebar) {
+                Button("切换边栏") {
+                    sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly
+                }
+                .keyboardShortcut("s", modifiers: [.control, .command])
+            }
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
                     NotificationCenter.default.post(name: .atollNewTask, object: nil)
@@ -20,7 +27,9 @@ struct AtollApp: App {
             }
         }
 
-        MenuBarExtra("Atoll", systemImage: "rectangle.3.group") {
+        // Template asset echoing the Dock icon: island pill + status dot
+        // over two board rows, monochrome so it adapts to the menu bar.
+        MenuBarExtra("Atoll", image: "MenuBarIcon") {
             MenuBarContent(store: AppRuntime.shared.store)
         }
 
@@ -38,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async {
-            AppRuntime.fitBoardWindow()
+            AppRuntime.restoreBoardWindowFrame()
             AppRuntime.applyOverlayScrollers()
         }
     }
@@ -132,19 +141,30 @@ final class AppRuntime {
 
     static func openBoard() {
         NSApp.activate(ignoringOtherApps: true)
-        fitBoardWindow()
-        if let window = NSApp.windows.first(where: { $0.title == "Atoll" || $0.identifier?.rawValue == "board" }) {
+        // Never resize here: the board window keeps whatever frame the
+        // user last left it at (autosaved below). Opening from the island
+        // used to force it to fill the visible screen every time.
+        if let window = boardWindow {
             window.makeKeyAndOrderFront(nil)
         } else {
             NSApp.windows.first?.makeKeyAndOrderFront(nil)
         }
+        placeDetailToggleTrailing()
     }
 
-    static func fitBoardWindow() {
-        guard let screen = NSScreen.main else { return }
-        let frame = screen.visibleFrame.insetBy(dx: 4, dy: 6)
-        if let window = NSApp.windows.first(where: { $0.title == "Atoll" }) {
-            window.setFrame(frame, display: true)
+    private static var boardWindow: NSWindow? {
+        NSApp.windows.first(where: { $0.title == "Atoll" || $0.identifier?.rawValue == "board" })
+    }
+
+    /// One-time at launch: bind the board window to a frame autosave name
+    /// so macOS persists its size/position across launches, and restore
+    /// the saved frame if there is one. First launch keeps the scene's
+    /// default size. Nothing after this may set the window frame.
+    static func restoreBoardWindowFrame() {
+        let name = NSWindow.FrameAutosaveName("AtollBoardWindow")
+        if let window = boardWindow {
+            window.setFrameAutosaveName(name)
+            window.setFrameUsingName(name)
         }
         placeDetailToggleTrailing()
     }
