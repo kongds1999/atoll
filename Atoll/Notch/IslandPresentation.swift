@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class IslandPresentation {
     var mode: IslandMode = .collapsed
-    var retainedMode: IslandMode = .expanded
+    var retainedMode: IslandMode = .peek
     var panelSize: CGSize = .zero
     var targetSize: CGSize = .zero
     var retainedSize: CGSize = .zero
@@ -23,7 +23,7 @@ final class IslandPresentation {
     var layoutMode: IslandMode {
         if mode != .collapsed { return mode }
         if morphProgress > 0.04 {
-            return retainedMode == .collapsed ? .expanded : retainedMode
+            return retainedMode == .collapsed ? .peek : retainedMode
         }
         return .collapsed
     }
@@ -32,7 +32,7 @@ final class IslandPresentation {
         switch layoutMode {
         case .collapsed:
             return metrics.collapsedSize
-        case .alerting, .expanded:
+        case .peek, .alerting, .expanded:
             if retainedSize.width > 1, retainedSize.height > 1 {
                 return retainedSize
             }
@@ -50,16 +50,16 @@ final class IslandPresentation {
         return min(1, max(0, min(widthProgress, heightProgress)))
     }
 
-    /// Open content scales with the island, so it can fade in as soon as the
-    /// shape leaves the pill instead of waiting and leaving an empty body.
+    /// Open content fades in early as the shape leaves the pill. The island
+    /// body does the morphing; text itself is never scaled down to fit.
     var contentReveal: CGFloat {
-        Self.smoothstep(0.08, 0.30, morphProgress)
+        Self.smoothstep(0.04, 0.22, morphProgress)
     }
 
-    /// Compact title stays on the pill while the island is still small, then
-    /// yields to the open layout. The reverse happens on collapse.
+    /// Compact title yields to the open layout almost immediately, and comes
+    /// back only once the island is nearly a pill again on the way down.
     var compactReveal: CGFloat {
-        1 - Self.smoothstep(0.12, 0.28, morphProgress)
+        1 - Self.smoothstep(0.06, 0.20, morphProgress)
     }
 
     var cornerRadius: CGFloat {

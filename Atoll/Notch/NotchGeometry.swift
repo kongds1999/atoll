@@ -57,12 +57,29 @@ struct NotchMetrics: Equatable {
         )
     }
 
+    /// Compact hover glance anchored to the notch. Width stays in the same
+    /// class as an alert; height is derived from the visible priority rows
+    /// (0 rows still reserves one empty-state row) instead of a fixed board.
+    func peekSize(rows: Int) -> CGSize {
+        // Body width; contentSize adds the inverse corners, landing the
+        // whole island at about 500pt and never past screen width - 48.
+        let width = min(468, screenFrame.width - 80)
+        let visibleRows = CGFloat(min(max(rows, 1), 3))
+        // top pad 6 + header 26 (the open-board button sets the height)
+        // + gap 10 + rows (38 each, 6 apart) + gap 10 + footer 16
+        // + bottom pad 12.
+        let height = 6 + 26 + 10 + visibleRows * 38 + (visibleRows - 1) * 6 + 10 + 16 + 12
+        return CGSize(width: width, height: height)
+    }
+
     func expandedSize(tallestColumn: Int, openColumns: Int, emptyColumns: Int) -> CGSize {
         let emptyWidth: CGFloat = emptyColumns > 0 ? 126 : 0
-        let columnWidth: CGFloat = 168
+        let columnWidth: CGFloat = 176
         let gaps = CGFloat(max(openColumns + (emptyColumns > 0 ? 1 : 0) - 1, 0)) * 8
         let fitted = 24 + CGFloat(max(openColumns, 1)) * columnWidth + emptyWidth + gaps
-        let width = min(max(fitted, screenFrame.width * 0.62), screenFrame.width - 24)
+        // Fit the columns that actually exist. No screen-fraction floor:
+        // a one-column board stays a small island, not most of the display.
+        let width = min(max(fitted, 380), min(screenFrame.width - 24, 980))
         // Glanceable mini-board: three cards, the rest scroll inside the column.
         let rows = CGFloat(min(max(tallestColumn, 1), 3))
         let content = 46 + 32 + rows * 90 + 30
@@ -75,27 +92,35 @@ struct NotchMetrics: Equatable {
     func contentSize(
         expanded: Bool,
         alerting: Bool,
+        peek: Bool = false,
+        peekRows: Int = 0,
         tallestColumn: Int = 0,
         openColumns: Int = 0,
         emptyColumns: Int = 0
     ) -> CGSize {
+        // Inverse corners sit outside the body, and a physical notch needs
+        // room above the header so the camera housing does not cover it.
+        let notchClearance = hasPhysicalNotch ? notchHeight : 0
         if expanded {
             let body = expandedSize(
                 tallestColumn: tallestColumn,
                 openColumns: openColumns,
                 emptyColumns: emptyColumns
             )
-            // Inverse corners sit outside the board, and a physical notch needs
-            // room above the header so the camera housing does not cover it.
-            let notchClearance = hasPhysicalNotch ? notchHeight : 0
+            return CGSize(
+                width: body.width + Self.inverseRadius * 2,
+                height: body.height + notchClearance
+            )
+        }
+        if peek {
+            let body = peekSize(rows: peekRows)
             return CGSize(
                 width: body.width + Self.inverseRadius * 2,
                 height: body.height + notchClearance
             )
         }
         if alerting {
-            let width = min(max(collapsedSize.width, 440) + Self.inverseRadius * 2, screenFrame.width - 48)
-            let notchClearance = hasPhysicalNotch ? notchHeight : 0
+            let width = min(max(collapsedSize.width, 468) + Self.inverseRadius * 2, screenFrame.width - 48)
             return CGSize(width: width, height: collapsedSize.height + 82 + notchClearance)
         }
         return collapsedSize
@@ -111,6 +136,8 @@ struct NotchMetrics: Equatable {
     func panelFrame(
         expanded: Bool,
         alerting: Bool,
+        peek: Bool = false,
+        peekRows: Int = 0,
         tallestColumn: Int = 0,
         openColumns: Int = 0,
         emptyColumns: Int = 0
@@ -118,6 +145,8 @@ struct NotchMetrics: Equatable {
         let content = contentSize(
             expanded: expanded,
             alerting: alerting,
+            peek: peek,
+            peekRows: peekRows,
             tallestColumn: tallestColumn,
             openColumns: openColumns,
             emptyColumns: emptyColumns

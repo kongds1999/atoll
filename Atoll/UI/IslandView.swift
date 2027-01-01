@@ -3,8 +3,9 @@ import CoreImage
 import QuartzCore
 import SwiftUI
 
-enum IslandMode: Equatable {
+enum IslandMode: Equatable, Hashable {
     case collapsed
+    case peek
     case alerting
     case expanded
 }
@@ -14,6 +15,8 @@ struct IslandView: View {
     @Bindable var presentation: IslandPresentation
     var onOpenBoard: () -> Void
     var onSelect: (BoardTask) -> Void
+    var onExpand: () -> Void = {}
+    var onCollapseToPeek: () -> Void = {}
 
     private var mode: IslandMode { presentation.layoutMode }
     private var metrics: NotchMetrics { presentation.metrics }
@@ -49,24 +52,21 @@ struct IslandView: View {
                     .opacity(presentation.compactReveal)
             }
             if mode != .collapsed, presentation.contentReveal > 0.01 {
+                // The chrome morphs; the content only cross-fades with a
+                // slight rise and a barely-there settle scale, so text
+                // never shrinks the way a fit-to-shape scale would.
                 openIsland
                     .frame(
                         width: max(presentation.layoutSize.width, 1),
                         height: max(presentation.layoutSize.height, 1),
                         alignment: .top
                     )
-                    .scaleEffect(contentScale(shapeSize: shapeSize), anchor: .top)
+                    .scaleEffect(0.985 + 0.015 * presentation.contentReveal, anchor: .top)
+                    .offset(y: (1 - presentation.contentReveal) * 6)
                     .frame(width: shapeSize.width, height: shapeSize.height, alignment: .top)
                     .opacity(presentation.contentReveal)
             }
         }
-    }
-
-    private func contentScale(shapeSize: CGSize) -> CGFloat {
-        let layout = presentation.layoutSize
-        let widthScale = shapeSize.width / max(layout.width, 1)
-        let heightScale = shapeSize.height / max(layout.height, 1)
-        return min(1, max(0.18, min(widthScale, heightScale)))
     }
 
     private func chrome(shapeSize: CGSize) -> some View {
@@ -94,6 +94,8 @@ struct IslandView: View {
         switch mode {
         case .collapsed:
             metrics.collapsedSize.height / 2
+        case .peek:
+            32
         case .alerting:
             28
         case .expanded:
@@ -146,13 +148,25 @@ struct IslandView: View {
     }
 
     private var openIsland: some View {
-        VStack(alignment: .leading, spacing: mode == .alerting ? 8 : 10) {
-            header
-            if mode == .alerting {
-                alertBody
+        ZStack(alignment: .topLeading) {
+            if mode == .peek {
+                // Whole-peek click target behind the content: rows and
+                // buttons sit above it and keep their own actions.
+                Color.clear
+                    .contentShape(Rectangle())
+                    .onTapGesture { onExpand() }
             }
-            if mode == .expanded {
-                expandedBody
+            VStack(alignment: .leading, spacing: mode == .alerting ? 8 : 10) {
+                header
+                if mode == .peek {
+                    peekBody
+                }
+                if mode == .alerting {
+                    alertBody
+                }
+                if mode == .expanded {
+                    expandedBody
+                }
             }
         }
         .padding(.horizontal, NotchMetrics.inverseRadius + (mode == .expanded ? 12 : 14))
@@ -168,11 +182,22 @@ struct IslandView: View {
                 .font(.system(size: mode == .expanded ? 13 : 12, weight: .semibold))
                 .foregroundStyle(.white)
             Spacer(minLength: 8)
-            Text(mode == .expanded ? glanceSummary : collapsedTitle)
+            Text(mode == .alerting ? collapsedTitle : glanceSummary)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.62))
                 .lineLimit(1)
             if mode == .expanded {
+                Button(action: onCollapseToPeek) {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 24, height: 24)
+                        .background(Color.white.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .help("收起为一览")
+            }
+            if mode == .peek || mode == .expanded {
                 Button(action: onOpenBoard) {
                     Text("打开看板")
                         .font(.system(size: 11, weight: .semibold))
@@ -185,6 +210,52 @@ struct IslandView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+    }
+
+    /// Alcove-style glance: a few priority rows under the notch, nothing
+    /// more. Tapping the empty area (or scrolling down) opens the board;
+    /// rows and buttons keep their own actions.
+    private var peekBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if priorityTasks.isEmpty {
+                Text("还没有任务")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            } else {
+                ForEach(priorityTasks) { task in
+                    Button {
+                        onSelect(task)
+                    } label: {
+                        PeekTaskRow(task: task)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                Text("点击展开看板 · 向下滑动展开")
+                Spacer(minLength: 8)
+                Text("\(store.tasks.count) 个任务")
+                    .monospacedDigit()
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(.white.opacity(0.42))
+            .padding(.horizontal, 2)
+            .frame(minHeight: 16)
+        }
+    }
+
+    /// Review first, then running, then queued — the tasks a glance at the
+    /// notch should surface. Mirrors the row cap in NotchMetrics.peekSize.
+    private var priorityTasks: [BoardTask] {
+        let ordered = [TaskStatus.forReview, .inProgress, .queued]
+            .flatMap { store.tasks(in: $0) }
+        return Array(ordered.prefix(3))
     }
 
     private var alertBody: some View {
@@ -297,6 +368,50 @@ struct IslandView: View {
             return "\(store.tasks.count) 个任务"
         }
         return parts.joined(separator: " · ")
+    }
+}
+
+private struct PeekTaskRow: View {
+    var task: BoardTask
+
+    var body: some View {
+        HStack(spacing: 8) {
+            StatusDot(status: task.status)
+            Text(task.displayNumber)
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white.opacity(0.5))
+                .monospacedDigit()
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.55))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let session = task.session {
+                AgentIconView(source: session.source, size: 15)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.35))
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.06), lineWidth: 1)
+        }
+    }
+
+    private var subtitle: String {
+        if !task.progress.isEmpty { return task.progress }
+        if let session = task.session { return session.source.title }
+        return task.status.title
     }
 }
 
@@ -430,15 +545,40 @@ final class IslandOuterBlurView: NSView {
     private let maskLayer = CALayer()
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
+    // The halo mask is the expensive part (full-size CoreImage blur plus a
+    // per-pixel pass). Cache it per mode and 24pt size bucket; animation
+    // frames inside a bucket reuse the image and let contentsGravity
+    // stretch it, so a morph recomputes a handful of masks, not one per
+    // display frame.
+    private struct MaskCacheKey: Hashable {
+        var mode: IslandMode
+        var boundsWidthBucket: Int
+        var boundsHeightBucket: Int
+        var shapeWidthBucket: Int
+        var shapeHeightBucket: Int
+        var bottomRadius: Int
+        var topRadius: Int
+        var scale: Int
+    }
+
+    private var currentMode: IslandMode = .collapsed
+    private var maskCache: [MaskCacheKey: CGImage] = [:]
+    private var appliedKey: MaskCacheKey?
+
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func apply(mode: IslandMode, metrics: NotchMetrics, panelSize: CGSize) {
+        currentMode = mode
         let connected = mode != .collapsed
         inverseRadius = connected ? NotchMetrics.inverseRadius : 0
         topRadius = connected ? 0 : metrics.collapsedSize.height / 2
         switch mode {
         case .collapsed:
             bottomRadius = metrics.collapsedSize.height / 2
+            feather = 26
+            blurRadius = 34
+        case .peek:
+            bottomRadius = 32
             feather = 26
             blurRadius = 34
         case .alerting:
@@ -479,15 +619,46 @@ final class IslandOuterBlurView: NSView {
 
     override func layout() {
         super.layout()
+        // Frames only. The mask image stretches with the panel; recomputing
+        // it here would put the blur back on the per-frame path.
         backdrop?.frame = bounds
         maskLayer.frame = bounds
-        refreshMask()
+        if appliedKey == nil {
+            refreshMask()
+        }
     }
 
     func refreshMask() {
         guard bounds.width > 1, bounds.height > 1, shapeSize.width > 1, shapeSize.height > 1 else { return }
-        guard let backdrop, let mask = makeOuterMask() else { return }
+        guard let backdrop else { return }
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        let key = MaskCacheKey(
+            mode: currentMode,
+            boundsWidthBucket: Self.bucket(bounds.width),
+            boundsHeightBucket: Self.bucket(bounds.height),
+            shapeWidthBucket: Self.bucket(shapeSize.width),
+            shapeHeightBucket: Self.bucket(shapeSize.height),
+            bottomRadius: Int(bottomRadius.rounded()),
+            topRadius: Int(topRadius.rounded()),
+            scale: Int((scale * 100).rounded())
+        )
+        if key == appliedKey, maskLayer.contents != nil {
+            backdrop.frame = bounds
+            maskLayer.frame = bounds
+            return
+        }
+        let mask: CGImage
+        if let cached = maskCache[key] {
+            mask = cached
+        } else {
+            guard let made = makeOuterMask() else { return }
+            if maskCache.count >= 24 {
+                maskCache.removeAll()
+            }
+            maskCache[key] = made
+            mask = made
+        }
+        appliedKey = key
         backdrop.contentsScale = scale
         maskLayer.contentsScale = scale
         maskLayer.frame = bounds
@@ -506,6 +677,10 @@ final class IslandOuterBlurView: NSView {
             backdrop.filters = [filter]
             backdrop.mask = nil
         }
+    }
+
+    private static func bucket(_ value: CGFloat) -> Int {
+        Int((value / 24).rounded())
     }
 
     private func makeOuterMask() -> CGImage? {
