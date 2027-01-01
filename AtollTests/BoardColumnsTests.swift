@@ -52,17 +52,25 @@ final class NotchGeometryTests: XCTestCase {
             hasPhysicalNotch: true,
             notchWidth: 200,
             notchHeight: 38,
-            collapsedSize: CGSize(width: 356, height: 38),
-            islandOriginY: 944
+            collapsedSize: CGSize(width: 356, height: 38)
         )
+    }
+
+    func testHoverOnlyBreathesOutALittle() {
+        let metrics = notchedMetrics()
+        let hover = metrics.targetSize(for: .hover)
+        // Alcove-style: a hint of life around the notch, not an opening.
+        XCTAssertGreaterThan(hover.width, metrics.collapsedSize.width)
+        XCTAssertLessThanOrEqual(hover.width - metrics.collapsedSize.width, 40)
+        XCTAssertGreaterThan(hover.height, metrics.collapsedSize.height)
+        XCTAssertLessThanOrEqual(hover.height - metrics.collapsedSize.height, 10)
     }
 
     func testPeekStaysCompactAndNarrowerThanMultiColumnBoard() {
         let metrics = notchedMetrics()
-        let peek = metrics.contentSize(expanded: false, alerting: false, peek: true, peekRows: 3)
-        let board = metrics.contentSize(
-            expanded: true,
-            alerting: false,
+        let peek = metrics.targetSize(for: .peek, peekRows: 3)
+        let board = metrics.targetSize(
+            for: .expanded,
             tallestColumn: 3,
             openColumns: 4,
             emptyColumns: 1
@@ -84,9 +92,8 @@ final class NotchGeometryTests: XCTestCase {
 
     func testSingleColumnBoardHasNoScreenFractionFloor() {
         let metrics = notchedMetrics()
-        let board = metrics.contentSize(
-            expanded: true,
-            alerting: false,
+        let board = metrics.targetSize(
+            for: .expanded,
             tallestColumn: 1,
             openColumns: 1,
             emptyColumns: 4
@@ -96,8 +103,32 @@ final class NotchGeometryTests: XCTestCase {
 
     func testAlertAndPeekAreTheSameSizeClass() {
         let metrics = notchedMetrics()
-        let peek = metrics.contentSize(expanded: false, alerting: false, peek: true, peekRows: 3)
-        let alert = metrics.contentSize(expanded: false, alerting: true)
+        let peek = metrics.targetSize(for: .peek, peekRows: 3)
+        let alert = metrics.targetSize(for: .alerting)
         XCTAssertLessThan(abs(peek.width - alert.width), 80)
+    }
+
+    func testPanelIsFixedAndContainsEveryMode() {
+        let metrics = notchedMetrics()
+        let panel = metrics.panelFrame()
+        // Top edge flush with the screen, horizontally centred.
+        XCTAssertEqual(panel.maxY, metrics.screenFrame.maxY)
+        XCTAssertEqual(panel.midX, metrics.screenFrame.midX)
+        // Every mode's island fits inside the one fixed panel, with the
+        // shadow pad to spare on the sides and bottom.
+        let sizes = [
+            metrics.targetSize(for: .collapsed),
+            metrics.targetSize(for: .hover),
+            metrics.targetSize(for: .peek, peekRows: 3),
+            metrics.targetSize(for: .alerting),
+            metrics.targetSize(for: .expanded, tallestColumn: 3, openColumns: 5, emptyColumns: 0)
+        ]
+        for size in sizes {
+            XCTAssertLessThanOrEqual(size.width + NotchMetrics.shadowPad * 2, panel.width)
+            XCTAssertLessThanOrEqual(size.height + NotchMetrics.shadowPad, panel.height)
+            let rect = metrics.islandRect(inPanel: panel, size: size)
+            XCTAssertEqual(rect.maxY, panel.maxY)
+            XCTAssertEqual(rect.midX, panel.midX)
+        }
     }
 }
