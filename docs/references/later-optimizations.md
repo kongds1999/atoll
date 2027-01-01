@@ -1,4 +1,4 @@
-> 进度：三条后续优化已记下，还没改产品。动手前先和你确认。
+> 进度：三条后续优化已记下，仓库标准化以 magpie 为参考，还没改仓库。动手前先和你确认。
 
 # 后续优化
 
@@ -20,4 +20,4 @@
 
 后续按标准的 GitHub 项目实践整理这个仓库，包括标准化管理、测试和验收。Review、CI，以及 README、AGENTS.md 等，都按这些最佳实践来操作。
 
-现在仓库还没有 CI workflow。后面动手时先对照成熟项目的做法，再补评审、检查、文档和验收流程，不另起一套和现有仓库脱节的管理方式。
+现在仓库还没有 CI workflow。参考仓库是 [yetone/magpie](https://github.com/yetone/magpie)，对照记录在 [magpie 仓库做法](magpie-repo.md)。后面动手时先对照它的 AGENTS.md、评审、CI、测试和验收，再补 Atoll 自己的流程。
