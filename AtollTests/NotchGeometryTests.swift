@@ -1,7 +1,7 @@
 import XCTest
 @testable import Atoll
 
-final class NotchGeometryTests: XCTestCase {
+final class AlertGeometryTests: XCTestCase {
     private func metrics(hasNotch: Bool) -> NotchMetrics {
         NotchMetrics(
             screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
