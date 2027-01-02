@@ -7,13 +7,13 @@ final class BoardMCPTests: XCTestCase {
     private var store: BoardStore!
     private var path: String!
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         path = FileManager.default.temporaryDirectory.appendingPathComponent("atoll-mcp-\(UUID().uuidString).sqlite").path
         database = try BoardDatabase(path: path)
         store = BoardStore(database: database)
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         database.close()
         try? FileManager.default.removeItem(atPath: path)
         try? FileManager.default.removeItem(atPath: path + "-wal")
@@ -35,13 +35,28 @@ final class BoardMCPTests: XCTestCase {
         let names = Set(tools.compactMap { $0["name"] as? String })
         XCTAssertEqual(names, ["list_tasks", "get_task", "create_task", "update_task", "move_task", "bind_session", "delete_task"])
         let instructions = try XCTUnwrap(result?["instructions"] as? String)
-        XCTAssertTrue(instructions.contains("同一编号"))
+        for keyword in ["先找已有任务", "仅在没有对应任务", "同一编号", "同时写 status 和一句话 progress",
+                        "真实会话 ID", "切勿编造", "labels", "短的关键信息", "不要放整句进度"] {
+            XCTAssertTrue(instructions.contains(keyword), keyword)
+        }
         let descriptions = tools.filter { ["create_task", "update_task", "move_task"].contains($0["name"] as? String ?? "") }
         for text in [instructions] + descriptions.map({ $0["description"] as? String ?? "" }) {
             for keyword in ["自动更新", "无需等待用户提醒", "开始", "推进", "一句话", "progress", "in_progress", "for_review", "done"] {
                 XCTAssertTrue(text.contains(keyword), "\(keyword) missing from \(text)")
             }
         }
+    }
+
+    func testLabelRoundTrip() throws {
+        let created = try tool("create_task", ["title": "验证", "labels": ["bug"]]) as? [String: Any]
+        XCTAssertEqual(created?["labels"] as? [String], ["bug"])
+        _ = try tool("update_task", ["number": 1, "labels": ["docs", "blocked"]])
+        let task = try tool("get_task", ["number": 1]) as? [String: Any]
+        XCTAssertEqual(task?["labels"] as? [String], ["docs", "blocked"])
+        let list = try tool("list_tasks", [:]) as? [[String: Any]]
+        XCTAssertEqual(list?.first?["labels"] as? [String], ["docs", "blocked"])
+        let cleared = try tool("update_task", ["number": 1, "labels": []]) as? [String: Any]
+        XCTAssertEqual(cleared?["labels"] as? [String], [])
     }
 
     func testStdioSelectsClientEnvironmentAndScopesIdentityToStream() throws {

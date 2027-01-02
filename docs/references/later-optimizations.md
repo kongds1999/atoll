@@ -1,8 +1,12 @@
-> 进度：三条后续优化已记下，仓库标准化以 magpie 为参考，还没改仓库。动手前先和你确认。
-
 # 后续优化
 
-这些是记下的后续点，不是当前要做的改动。做之前先确认范围。
+> 当前进度
+>
+> 1. 看板已支持短标签的保存、编辑、搜索与接口读写，复用状态和会话来源。已加只读名册和进度搜索。未做改动规模统计或角色系统。
+> 2. 已更新 MCP 初始化指令和工具说明，提供[配置与提示词模板](../agent-prompt.md)。仍使用现有两种传输，未自动修改客户端配置。
+> 3. 已加入 main 推送和 PR 的 macOS 测试、CLAUDE.md 入口与本地验收说明。未加发布流程，许可证尚未选定。
+
+以下保留最初的参考方向。
 
 ## 1. 看板 label
 
@@ -20,4 +24,4 @@
 
 后续按标准的 GitHub 项目实践整理这个仓库，包括标准化管理、测试和验收。Review、CI，以及 README、AGENTS.md 等，都按这些最佳实践来操作。
 
-现在仓库还没有 CI workflow。参考仓库是 [yetone/magpie](https://github.com/yetone/magpie)，对照记录在 [magpie 仓库做法](magpie-repo.md)。后面动手时先对照它的 AGENTS.md、评审、CI、测试和验收，再补 Atoll 自己的流程。
+参考仓库是 [yetone/magpie](https://github.com/yetone/magpie)，对照记录在 [magpie 仓库做法](magpie-repo.md)。后面动手时先对照它的 AGENTS.md、评审、CI、测试和验收，再补 Atoll 自己的流程。

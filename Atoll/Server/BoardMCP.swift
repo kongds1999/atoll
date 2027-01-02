@@ -4,11 +4,11 @@ enum BoardMCP {
     static let protocolVersion = "2025-03-26"
     static let supportedVersions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
     private static let workflow = """
-    执行任务时自动更新对应任务的状态和进度，无需等待用户提醒。开始和每次实质推进时用 in_progress，进入待审阅时用 for_review，实际完成时用 done，每次用一句话填写 progress。
+    执行任务时自动更新对应任务的状态和进度，无需等待用户提醒。开始和每次实质推进时用 in_progress，进入待审阅时用 for_review，实际完成时用 done，每次同时写 status 和一句话 progress，说明实际进展。只有知道真实会话 ID 才绑定，切勿编造。
     """
     private static let instructions = """
-    Atoll 是本机任务看板。先用 list_tasks 或 get_task 确认任务，仅在没有对应任务时用 create_task 创建。
-    \(workflow) 后续用 update_task 更新同一编号。若未自动绑定且知道真实会话 ID，主动传 session_id 和 session_source，切勿编造。
+    Atoll 是本机任务看板。先找已有任务，已知编号用 get_task 核对，否则用 list_tasks 查找，仅在没有对应任务时用 create_task 创建。
+    \(workflow) 后续用 update_task 更新同一编号。labels 只写短的关键信息，如 bug、docs、blocked，不要放整句进度。若未自动绑定且知道真实会话 ID，主动传 session_id 和 session_source，切勿编造。
     """
 
     @MainActor
@@ -82,6 +82,7 @@ enum BoardMCP {
                 title: try stringValue(arguments["title"], name: "title"),
                 detail: arguments["detail"] as? String,
                 progress: arguments["progress"] as? String,
+                labels: try labels(arguments),
                 status: try optionalStatus(arguments["status"]) ?? .queued,
                 session: sessionValue(arguments, fallback: identity)
             )
@@ -92,6 +93,7 @@ enum BoardMCP {
                 title: arguments["title"] as? String,
                 detail: arguments["detail"] as? String,
                 progress: arguments["progress"] as? String,
+                labels: try labels(arguments),
                 status: try optionalStatus(arguments["status"]),
                 session: sessionValue(arguments, existing: task.session, fallback: identity),
                 clearSession: arguments["clear_session"] as? Bool
@@ -123,6 +125,14 @@ enum BoardMCP {
         }
     }
 
+    private static func labels(_ arguments: [String: Any]) throws -> [String]? {
+        guard let value = arguments["labels"] else { return nil }
+        guard let labels = value as? [String] else {
+            throw MCPFailure(code: -32602, message: "labels 需要字符串数组")
+        }
+        return labels
+    }
+
     private static var tools: [[String: Any]] {
         [
             tool("list_tasks", "执行前查找对应任务，复用已有编号自动更新进度和状态。可按状态筛选。", [
@@ -131,9 +141,10 @@ enum BoardMCP {
             tool("get_task", "按编号读取一个任务，包含会话绑定。", [
                 "number": ["type": "integer", "description": "任务编号，例如 1 表示 #001"]
             ], required: ["number"]),
-            tool("create_task", "仅在没有对应任务时创建，自动绑定可识别的会话。" + workflow, [
+            tool("create_task", "先查已有任务，仅在没有对应任务时创建，自动绑定可识别的会话。" + workflow, [
                 "title": ["type": "string", "description": "任务标题"],
                 "progress": ["type": "string", "description": "一句话进度"],
+                "labels": ["type": "array", "items": ["type": "string"], "description": "短标签，如 bug、docs、blocked。传完整列表替换，空数组清除。"],
                 "detail": ["type": "string", "description": "备注"],
                 "status": statusProperty,
                 "session_id": ["type": "string", "description": "会话 ID，例如 bc-…"],
@@ -142,10 +153,11 @@ enum BoardMCP {
                 "session_url": ["type": "string"],
                 "session_status": ["type": "string"]
             ], required: ["title"]),
-            tool("update_task", "更新任务的标题、进度、备注、状态或会话。省略或传 null 的会话字段会保留原值。手动换绑请用 bind_session。" + workflow, [
+            tool("update_task", "复用已有编号更新任务的标题、标签、进度、备注、状态或会话。省略或传 null 的会话字段会保留原值。手动换绑请用 bind_session。" + workflow, [
                 "number": ["type": "integer"],
                 "title": ["type": "string"],
                 "progress": ["type": "string", "description": "一句话进度"],
+                "labels": ["type": "array", "items": ["type": "string"], "description": "短标签，如 bug、docs、blocked。传完整列表替换，空数组清除。"],
                 "detail": ["type": "string"],
                 "status": statusProperty,
                 "session_id": ["type": "string"],
@@ -162,7 +174,7 @@ enum BoardMCP {
                 "session_source": sourceProperty,
                 "status": statusProperty
             ], required: ["number", "status"]),
-            tool("bind_session", "手动绑定或更换任务的 agent 会话。", [
+            tool("bind_session", "仅用真实会话 ID 手动绑定或更换任务的 agent 会话，切勿编造。", [
                 "number": ["type": "integer"],
                 "session_id": ["type": "string"],
                 "session_title": ["type": "string"],

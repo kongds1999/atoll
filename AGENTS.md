@@ -44,3 +44,8 @@ Atoll 是原生 SwiftUI + AppKit 的本地 macOS agent 任务看板，运行环�
 - 编译与测试只能在带刘海的 Mac 上完成：`xcodebuild -scheme Atoll -destination 'platform=macOS' test`，运行 `./Scripts/run.sh`。在 Linux 上改代码时不要声称编译通过，交付时列明真机验证项。
 - 改岛后真机至少验：collapsed 长度与顶部凹角是否贴合刘海、hover 微扩与数字淡入、点击进 peek、peek 上滑收起、顶部与屏幕齐平无间隙、四态互转丝滑度、透明区点击穿透、滑动方向、alert 回退落点。
 - 新增源文件要同步 Xcode 工程（`project.yml` + 重新生成或手改 pbxproj），优先改现有文件。
+
+### 桌面可见性与接入验收
+
+- 岛只在桌面显示。按岛所在屏幕判断：只有窗口盖住该屏完整画面（含顶边）才算全屏。铺满菜单栏或刘海下方的普通窗口仍是桌面，岛保持显示。全屏时隐藏整个面板、放行鼠标并丢弃提示，回桌面从 collapsed 开始。另一屏全屏不影响本屏。只响应系统通知和窗口状态变化，不持续轮询，主窗口不参与。
+- 本地隔离构建用 `xcodebuild -scheme Atoll -destination 'platform=macOS' -derivedDataPath .derived-codex test`。见 [CI](.github/workflows/test.yml)、[本地验收](README.md#本地验收)、[提示词模板](docs/agent-prompt.md)、[MCP](docs/MCP.md)、[API](docs/API.md) 和 [优化进度](docs/references/later-optimizations.md)。

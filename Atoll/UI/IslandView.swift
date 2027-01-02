@@ -372,11 +372,11 @@ private struct PeekTaskRow: View {
             StatusDot(status: task.status)
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.62))
                     .lineLimit(1)
             }

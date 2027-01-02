@@ -1,7 +1,7 @@
 import Foundation
 
 final class BoardDatabase: @unchecked Sendable {
-    static let schemaVersion = 2
+    static let schemaVersion = 3
 
     private let db: SQLiteDatabase
     private let queue = DispatchQueue(label: "app.atoll.board.db")
@@ -29,7 +29,7 @@ final class BoardDatabase: @unchecked Sendable {
             let statement = try db.prepare("""
                 SELECT id, number, title, detail, progress, status,
                        session_id, session_title, session_source, session_url, session_status, session_activity,
-                       created_at, updated_at
+                       created_at, updated_at, labels
                 FROM tasks
                 ORDER BY number ASC;
                 """)
@@ -50,7 +50,7 @@ final class BoardDatabase: @unchecked Sendable {
             let statement = try db.prepare("""
                 SELECT id, number, title, detail, progress, status,
                        session_id, session_title, session_source, session_url, session_status, session_activity,
-                       created_at, updated_at
+                       created_at, updated_at, labels
                 FROM tasks WHERE number = ? LIMIT 1;
                 """)
             statement.bind(1, number)
@@ -76,7 +76,8 @@ final class BoardDatabase: @unchecked Sendable {
                     status: draft.status ?? .queued,
                     session: draft.session,
                     createdAt: now,
-                    updatedAt: now
+                    updatedAt: now,
+                    labels: BoardTask.normalizedLabels(draft.labels ?? [])
                 )
                 try insert(task)
                 return task
@@ -96,6 +97,7 @@ final class BoardDatabase: @unchecked Sendable {
                     task.title = trimmed
                 }
                 if let detail = patch.detail { task.detail = detail }
+                if let labels = patch.labels { task.labels = BoardTask.normalizedLabels(labels) }
                 if let progress = patch.progress { task.progress = progress }
                 if let status = patch.status { task.status = status }
                 if patch.clearSession == true {
@@ -166,7 +168,12 @@ final class BoardDatabase: @unchecked Sendable {
             }
             if version < 2 {
                 try db.execute("DROP TABLE IF EXISTS events;")
-                try setMeta("schema_version", String(Self.schemaVersion))
+            }
+            if version < 3 {
+                try db.transaction {
+                    try db.execute("ALTER TABLE tasks ADD COLUMN labels TEXT NOT NULL DEFAULT '[]';")
+                    try setMeta("schema_version", String(Self.schemaVersion))
+                }
             }
         }
     }
@@ -196,10 +203,10 @@ final class BoardDatabase: @unchecked Sendable {
             INSERT INTO tasks (
                 id, number, title, detail, progress, status,
                 session_id, session_title, session_source, session_url, session_status, session_activity,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                created_at, updated_at, labels
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
             """)
-        bind(task, to: statement)
+        try bind(task, to: statement)
         try statement.step()
     }
 
@@ -208,7 +215,7 @@ final class BoardDatabase: @unchecked Sendable {
             UPDATE tasks SET
                 title = ?, detail = ?, progress = ?, status = ?,
                 session_id = ?, session_title = ?, session_source = ?, session_url = ?, session_status = ?, session_activity = ?,
-                updated_at = ?
+                updated_at = ?, labels = ?
             WHERE id = ?;
             """)
         statement.bind(1, task.title)
@@ -222,11 +229,16 @@ final class BoardDatabase: @unchecked Sendable {
         statement.bind(9, task.session?.status)
         statement.bind(10, task.session?.lastActivityAt)
         statement.bind(11, task.updatedAt)
-        statement.bind(12, task.id.uuidString)
+        statement.bind(12, try encodedLabels(task))
+        statement.bind(13, task.id.uuidString)
         try statement.step()
     }
 
-    private func bind(_ task: BoardTask, to statement: SQLiteStatement) {
+    private func encodedLabels(_ task: BoardTask) throws -> String {
+        String(decoding: try JSONEncoder().encode(task.labels), as: UTF8.self)
+    }
+
+    private func bind(_ task: BoardTask, to statement: SQLiteStatement) throws {
         statement.bind(1, task.id.uuidString)
         statement.bind(2, task.number)
         statement.bind(3, task.title)
@@ -241,13 +253,14 @@ final class BoardDatabase: @unchecked Sendable {
         statement.bind(12, task.session?.lastActivityAt)
         statement.bind(13, task.createdAt)
         statement.bind(14, task.updatedAt)
+        statement.bind(15, try encodedLabels(task))
     }
 
     private func fetchTask(id: UUID) throws -> BoardTask {
         let statement = try db.prepare("""
             SELECT id, number, title, detail, progress, status,
                    session_id, session_title, session_source, session_url, session_status, session_activity,
-                   created_at, updated_at
+                   created_at, updated_at, labels
             FROM tasks WHERE id = ? LIMIT 1;
             """)
         statement.bind(1, id.uuidString)
@@ -283,7 +296,8 @@ final class BoardDatabase: @unchecked Sendable {
             status: status,
             session: session,
             createdAt: statement.date(12) ?? Date(),
-            updatedAt: statement.date(13) ?? Date()
+            updatedAt: statement.date(13) ?? Date(),
+            labels: try JSONDecoder().decode([String].self, from: Data((statement.string(14) ?? "[]").utf8))
         )
     }
 }

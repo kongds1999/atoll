@@ -1,6 +1,22 @@
 import XCTest
 @testable import Atoll
 
+final class IslandVisibilityTests: XCTestCase {
+    func testOnlyCoveringWindowOnIslandDisplayHidesPanel() {
+        let main = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let second = IslandVisibility.quartzRect(CGRect(x: -1440, y: 200, width: 1440, height: 900), primaryTop: main.maxY)
+        XCTAssertEqual(second.minY, -118)
+        XCTAssertFalse(IslandVisibility.coversScreen(second, screen: main))
+        XCTAssertTrue(IslandVisibility.coversScreen(second, screen: second))
+        XCTAssertTrue(IslandVisibility.coversScreen(main, screen: main))
+        // Zoomed to the visible frame, including the area under the notch,
+        // is still the desktop. The island stays up.
+        let belowNotch = CGRect(x: 0, y: 32, width: 1512, height: 950)
+        XCTAssertFalse(IslandVisibility.coversScreen(belowNotch, screen: main))
+        XCTAssertFalse(IslandVisibility.coversScreen(main.insetBy(dx: 0, dy: 32), screen: main))
+    }
+}
+
 final class AlertGeometryTests: XCTestCase {
     private func metrics(hasNotch: Bool) -> NotchMetrics {
         NotchMetrics(

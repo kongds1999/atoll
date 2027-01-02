@@ -47,6 +47,10 @@ Atoll 作为 MCP 服务器，给任意支持 MCP 的本机 agent 接入任务看
 
 ## 工具
 
+[客户端配置与可粘贴的提示词模板](agent-prompt.md)
+
+`create_task` 和 `update_task` 接受 `"labels": ["bug", "blocked"]`。`list_tasks` 和 `get_task` 返回标签数组。省略保留，提供完整数组替换，`[]` 清空。标签只写短的关键信息，整句进度写入 `progress`。
+
 | 工具 | 作用 |
 | --- | --- |
 | `list_tasks` | 列出任务，可按 `status` 筛选 |

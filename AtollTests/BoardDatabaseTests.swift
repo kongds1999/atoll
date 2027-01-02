@@ -17,6 +17,29 @@ final class BoardDatabaseTests: XCTestCase {
         try? FileManager.default.removeItem(atPath: path + "-shm")
     }
 
+    func testLabelsMigrateFromV2AndSurviveReopen() throws {
+        let original = try database.create(TaskDraft(title: "已有任务", progress: "检查迁移"))
+        database.close()
+        let old = try SQLiteDatabase(path: path)
+        try old.execute("ALTER TABLE tasks DROP COLUMN labels; UPDATE meta SET value='2' WHERE key='schema_version';")
+        old.close()
+        database = try BoardDatabase(path: path)
+        let migrated = try database.task(id: original.id)
+        XCTAssertEqual(migrated.title, original.title)
+        XCTAssertEqual(migrated.labels, [])
+        let next = try database.create(TaskDraft(title: "新任务", labels: [" bug ", "bug", "文档"]))
+        XCTAssertEqual(next.number, original.number + 1)
+        XCTAssertEqual(next.labels, ["bug", "文档"])
+        _ = try database.update(id: original.id, patch: TaskPatch(labels: ["docs"]))
+        _ = try database.update(id: original.id, patch: TaskPatch(status: .done))
+        database.close()
+        database = try BoardDatabase(path: path)
+        let saved = try database.task(number: original.number)
+        XCTAssertEqual(saved.labels, ["docs"])
+        XCTAssertEqual(saved.progressSummary, "检查迁移")
+        XCTAssertEqual(try database.allTasks().last?.labels, next.labels)
+    }
+
     func testNumbersAreStableAndMonotonic() throws {
         let first = try database.create(TaskDraft(title: "第一个"))
         let second = try database.create(TaskDraft(title: "第二个"))

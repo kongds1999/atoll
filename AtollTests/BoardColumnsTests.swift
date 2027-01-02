@@ -3,6 +3,23 @@ import XCTest
 @testable import Atoll
 
 final class BoardColumnsTests: XCTestCase {
+    func testSearchAndRosterKeepOneEntryPerVisibleActiveTask() {
+        let session = AgentSession(id: "shared", title: "共享会话", source: .codex)
+        let tasks = TaskStatus.boardOrder.enumerated().map { index, status in
+            BoardTask(id: UUID(), number: index + 1, title: "任务", detail: "",
+                      progress: status == .inProgress ? "检查接口" : " ", status: status,
+                      session: session, createdAt: Date(), updatedAt: Date(),
+                      labels: status == .queued ? ["Bug"] : [])
+        }
+        var unbound = tasks[0]
+        unbound.session = nil
+        XCTAssertFalse(unbound.appearsInRoster)
+        XCTAssertEqual(tasks.filter(\.appearsInRoster).map(\.status), [.queued, .inProgress, .forReview])
+        XCTAssertEqual(BoardTask.filtered(tasks, query: " bug ").filter(\.appearsInRoster).map(\.status), [.queued])
+        XCTAssertEqual(BoardTask.filtered(tasks, query: "接口").map(\.status), [.inProgress])
+        XCTAssertEqual(tasks.map(\.progressSummary), ["排队", "检查接口", "待审阅", "完成", "已取消"])
+    }
+
     func testEmptyColumnsStackOnTheRight() {
         let counts: [TaskStatus: Int] = [
             .queued: 4,
@@ -162,9 +179,11 @@ final class NotchGeometryTests: XCTestCase {
         let two = metrics.peekSize(rows: 2).height
         let three = metrics.peekSize(rows: 3).height
         XCTAssertEqual(metrics.peekSize(rows: 0).height, one)
-        XCTAssertEqual(one, metrics.topInset + 22 + 8 + 48 + 15)
-        XCTAssertEqual(two, one + 48)
-        XCTAssertEqual(three, two + 48)
+        XCTAssertTrue((40...42).contains(NotchMetrics.peekRowHeight))
+        XCTAssertEqual(one, metrics.topInset + NotchMetrics.peekHeaderHeight + NotchMetrics.peekSpacing
+                       + NotchMetrics.peekRowHeight + NotchMetrics.peekBottomInset)
+        XCTAssertEqual(two, one + NotchMetrics.peekRowHeight)
+        XCTAssertEqual(three, two + NotchMetrics.peekRowHeight)
         // Rows past the cap do not keep growing the island.
         XCTAssertEqual(metrics.peekSize(rows: 9).height, three)
     }
