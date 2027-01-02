@@ -108,8 +108,12 @@ struct NotchMetrics: Equatable {
 
     var alertSize: CGSize {
         let width = min(max(collapsedSize.width, 468) + Self.inverseRadius * 2, screenFrame.width - 48)
-        // topInset + header 26 + gap 8 + announcement card ~64 + bottom 12.
-        let height = topInset + 26 + 8 + 64 + 12
+        // topInset + header 26 + gap 8 + announcement card 72 + bottom 12.
+        // Card at full height: padding 10*2 + headline (13pt, ~16)
+        // + spacing 3 + progress (12pt, ~15) + spacing 3 + status row
+        // (11pt, ~14) = ~71. Budgeting 64 clipped the card's bottom
+        // edge whenever progress was present.
+        let height = topInset + 26 + 8 + 72 + 12
         return CGSize(width: width, height: height)
     }
 
