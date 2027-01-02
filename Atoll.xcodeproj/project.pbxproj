@@ -35,6 +35,7 @@
 		EFAB505C7D77E7BCD0CC7868 /* AppearanceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBD882F2EC3CFC380DD0EAB4 /* AppearanceStore.swift */; };
 		FCD9E3CBABC13F23EF000C28 /* AgentIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACCCC13AC308AA09F05146FC /* AgentIdentity.swift */; };
 		FED0C06644B04D0C60D05C4F /* BoardColumnsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EF750942BF598670DC048AF /* BoardColumnsTests.swift */; };
+		A11E27010000000000000001 /* NotchGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11E27010000000000000002 /* NotchGeometryTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +56,7 @@
 		16193669F70E33DB49341B12 /* BoardMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardMCPTests.swift; sourceTree = "<group>"; };
 		1A359F33125257CFB8C331E6 /* AtollTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = AtollTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1EF750942BF598670DC048AF /* BoardColumnsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardColumnsTests.swift; sourceTree = "<group>"; };
+		A11E27010000000000000002 /* NotchGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometryTests.swift; sourceTree = "<group>"; };
 		2C0C9BE3EAAA99C627067FDF /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		477712E14178FACC6ABC397A /* AppPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPaths.swift; sourceTree = "<group>"; };
 		4837923D2E20A3BD8A3FF800 /* BoardMCP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardMCP.swift; sourceTree = "<group>"; };
@@ -197,6 +199,7 @@
 			isa = PBXGroup;
 			children = (
 				1EF750942BF598670DC048AF /* BoardColumnsTests.swift */,
+				A11E27010000000000000002 /* NotchGeometryTests.swift */,
 				D5055AC65AF6F88E58BDB14E /* BoardDatabaseTests.swift */,
 				16193669F70E33DB49341B12 /* BoardMCPTests.swift */,
 			);
@@ -308,6 +311,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FED0C06644B04D0C60D05C4F /* BoardColumnsTests.swift in Sources */,
+				A11E27010000000000000001 /* NotchGeometryTests.swift in Sources */,
 				4CA05A2A35ACFB7BAADF9F71 /* BoardDatabaseTests.swift in Sources */,
 				93A4300EEEFBAA30EC83AF84 /* BoardMCPTests.swift in Sources */,
 			);
