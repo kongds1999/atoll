@@ -9,10 +9,10 @@ struct BoardView: View {
     @State private var lastSelectedTaskID: UUID?
 
     var body: some View {
-        let matches = filtered(store.tasks)
+        let matches = BoardTask.filtered(store.tasks, query: query)
         let tasks = Dictionary(grouping: matches, by: \.status)
         NavigationSplitView(columnVisibility: $visibility) {
-            sidebar(tasks)
+            sidebar(tasks, roster: matches.filter(\.appearsInRoster))
         } detail: {
             board(tasks)
                 .overlay(alignment: .trailing) {
@@ -43,7 +43,7 @@ struct BoardView: View {
                 .disabled(store.selectedTask == nil && matches.isEmpty)
             }
         }
-        .searchable(text: $query, prompt: "搜索编号、标题或会话")
+        .searchable(text: $query, prompt: "搜索任务、进度、标签或会话")
         .sheet(isPresented: $showingComposer) {
             ComposerView(store: store, isPresented: $showingComposer)
         }
@@ -64,23 +64,53 @@ struct BoardView: View {
         }
     }
 
-    private func sidebar(_ tasks: [TaskStatus: [BoardTask]]) -> some View {
-        List(TaskStatus.boardOrder) { status in
-            Button {
-                toggleColumn(status)
-            } label: {
-                HStack {
-                    StatusDot(status: status)
-                    Text(status.title)
-                    Spacer()
-                    Text("\(tasks[status]?.count ?? 0)")
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+    private func sidebar(_ tasks: [TaskStatus: [BoardTask]], roster: [BoardTask]) -> some View {
+        List {
+            ForEach(TaskStatus.boardOrder) { status in
+                Button {
+                    toggleColumn(status)
+                } label: {
+                    HStack {
+                        StatusDot(status: status)
+                        Text(status.title)
+                        Spacer()
+                        Text("\(tasks[status]?.count ?? 0)")
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .help("切换右侧「\(status.title)」列的展开或收起")
             }
-            .buttonStyle(.plain)
-            .help("切换右侧「\(status.title)」列的展开或收起")
+            Section("Agent 名册") {
+                if roster.isEmpty {
+                    Text("暂无绑定的未完成任务")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(roster) { task in
+                    if let session = task.session {
+                        Button { store.selectedTaskID = task.id } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 5) {
+                                    AgentIconView(source: session.source, size: 15)
+                                    Text(session.source.title)
+                                    Spacer(minLength: 2)
+                                    Text(task.displayNumber).monospacedDigit()
+                                }
+                                Text(task.progressSummary)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(task.title + " · " + task.progressSummary)
+                    }
+                }
+            }
         }
         .listStyle(.sidebar)
         .navigationSplitViewColumnWidth(min: 168, ideal: 180)
@@ -134,8 +164,12 @@ struct BoardView: View {
             store.selectedTaskID = (last ?? matches.first)?.id
         }
     }
+}
 
-    private func filtered(_ tasks: [BoardTask]) -> [BoardTask] {
+extension BoardTask {
+    var appearsInRoster: Bool { session != nil && !status.isTerminal }
+
+    static func filtered(_ tasks: [BoardTask], query: String) -> [BoardTask] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return tasks }
         return tasks.filter { task in
@@ -143,6 +177,8 @@ struct BoardView: View {
                 || task.title.localizedCaseInsensitiveContains(needle)
                 || (task.session?.id.localizedCaseInsensitiveContains(needle) ?? false)
                 || (task.session?.title.localizedCaseInsensitiveContains(needle) ?? false)
+                || task.progress.localizedCaseInsensitiveContains(needle)
+                || task.labels.contains { $0.localizedCaseInsensitiveContains(needle) }
                 || task.detail.localizedCaseInsensitiveContains(needle)
         }
     }
@@ -247,11 +283,23 @@ struct TaskCardView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
-            if !task.progress.isEmpty {
-                Text(task.progress)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+            Text(task.progressSummary)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            if !task.labels.isEmpty {
+                HStack(spacing: 4) {
+                    ForEach(task.labels.prefix(3), id: \.self) { label in
+                        Text(label)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 2)
+                            .background(.quaternary, in: Capsule())
+                    }
+                    if task.labels.count > 3 { Text("+\(task.labels.count - 3)") }
+                }
+                .font(.system(size: 10, weight: .medium))
+                .lineLimit(1)
+                .help(task.labels.joined(separator: "、"))
             }
             if !task.detail.isEmpty {
                 Text(task.detail)

@@ -123,6 +123,19 @@ struct BoardTask: Codable, Hashable, Sendable, Identifiable {
     var createdAt: Date
     var updatedAt: Date
 
+    var labels: [String] = []
+
+    var progressSummary: String {
+        progress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? status.subtitle : progress
+    }
+
+    static func normalizedLabels(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        return values.flatMap { $0.components(separatedBy: CharacterSet(charactersIn: ",，").union(.newlines)) }
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
+
     var displayNumber: String {
         String(format: "#%03d", number)
     }
@@ -201,6 +214,7 @@ struct TaskDraft: Codable, Sendable {
     var title: String
     var detail: String?
     var progress: String?
+    var labels: [String]?
     var status: TaskStatus?
     var session: AgentSession?
 }
@@ -209,6 +223,7 @@ struct TaskPatch: Codable, Sendable {
     var title: String?
     var detail: String?
     var progress: String?
+    var labels: [String]?
     var status: TaskStatus?
     var session: AgentSession?
     var sessionIfUnbound: AgentSession?

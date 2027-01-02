@@ -27,6 +27,7 @@ struct AtollCLI {
             let title = try flag(args, "--title")
             var body: [String: Any] = ["title": title]
             if let progress = optionalFlag(args, "--progress") { body["progress"] = progress }
+            if let labels = optionalFlag(args, "--labels") { body["labels"] = labels.components(separatedBy: ",") }
             if let detail = optionalFlag(args, "--detail") { body["detail"] = detail }
             if let status = optionalFlag(args, "--status") { body["status"] = status }
             body["session"] = sessionBody(args) ?? currentSession()
@@ -45,6 +46,7 @@ struct AtollCLI {
             var body: [String: Any] = [:]
             if let title = optionalFlag(args, "--title") { body["title"] = title }
             if let progress = optionalFlag(args, "--progress") { body["progress"] = progress }
+            if let labels = optionalFlag(args, "--labels") { body["labels"] = labels.components(separatedBy: ",") }
             if let detail = optionalFlag(args, "--detail") { body["detail"] = detail }
             if let status = optionalFlag(args, "--status") { body["status"] = status }
             body["sessionIfUnbound"] = sessionBody(args) ?? currentSession()
@@ -67,10 +69,10 @@ struct AtollCLI {
 
     atoll health
     atoll list
-    atoll create --title "标题" [--progress "一句话进度"] [--detail "备注"] [--status queued] [--session bc-…] [--session-title 名称] [--source grok-build] [--url https://…]
+    atoll create --title "标题" [--labels bug,docs] [--progress "一句话进度"] [--detail "备注"] [--status queued] [--session bc-…] [--session-title 名称] [--source grok-build] [--url https://…]
     atoll show 12
     atoll move 12 --to in_progress
-    atoll update 12 --progress "正在改接口" --detail "备注"
+    atoll update 12 --labels docs --progress "正在改接口" --detail "备注"
     atoll bind 12 --session bc-… --session-title "会话名" --source grok-build
     atoll mcp
 

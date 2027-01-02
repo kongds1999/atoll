@@ -91,12 +91,12 @@ struct NotchMetrics: Equatable {
     }
 
     static let peekHeaderHeight: CGFloat = 22
-    static let peekRowHeight: CGFloat = 48
+    static let peekRowHeight: CGFloat = 42
     static let peekHorizontalInset: CGFloat = 24
     static let peekRowInset: CGFloat = 8
     static let peekSpacing: CGFloat = 8
     static let peekBottomRadius: CGFloat = 32
-    // The centered two-line label adds about 8pt below the subtitle.
+    // The centered two-line label adds about 5pt below the subtitle.
     static let peekBottomInset: CGFloat = 15
 
     /// Compact glance anchored to the notch. Width stays in the same class

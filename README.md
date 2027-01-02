@@ -80,3 +80,11 @@ xcodegen generate
 ```bash
 xcodebuild -scheme Atoll -destination 'platform=macOS' test
 ```
+
+## 本地验收
+
+1. 按上面的 DMG 步骤安装并打开 Atoll，或用 `./Scripts/run.sh` 从源码启动。执行 `curl http://127.0.0.1:47821/v1/health` 检查服务。
+2. 按 [MCP 配置与可粘贴提示词](docs/agent-prompt.md) 接入客户端。给任务添加标签、进度和真实会话，分别搜索标签及进度，点击名册核对任务编号。完成任务后确认名册移除该项，重启后检查标签仍在。
+3. 在带刘海的 Mac 上按 [AGENTS.md](AGENTS.md) 验证一览页、手势和点击穿透。分别在岛所在屏幕和另一屏进入全屏，检查隐藏范围、全屏期间的任务提示以及返回桌面的收起状态。
+
+推送到 main 和每次 PR 都会触发 macOS 测试。合并前检查测试结果，并记录真机验收情况。

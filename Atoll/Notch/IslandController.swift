@@ -22,6 +22,8 @@ final class IslandController {
     private var localClickMonitor: Any?
     private var scrollMonitor: Any?
     private var localScrollMonitor: Any?
+    private var desktopVisible = false
+    private var visibilityWork: DispatchWorkItem?
     private var collapseWork: DispatchWorkItem?
     private var alertWork: DispatchWorkItem?
     private var scrollAccumulator: CGFloat = 0
@@ -52,7 +54,7 @@ final class IslandController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenNone]
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = false
         // Transparent until the pointer is actually on the island.
@@ -68,7 +70,6 @@ final class IslandController {
         hosting.layer?.isOpaque = false
         hosting.islandSize = presentation.currentSize
         panel.contentView = hosting
-        panel.orderFrontRegardless()
 
         self.panel = panel
         self.hosting = hosting
@@ -81,6 +82,18 @@ final class IslandController {
         }
 
         installMonitors()
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.spaceChanged() }
+            }
+        }
+        for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.spaceChanged() }
+            }
+        }
+        refreshVisibility()
         // If the pointer is already resting on the notch at launch, no
         // mouseMoved will arrive to say so.
         handlePointer()
@@ -103,7 +116,48 @@ final class IslandController {
         }
     }
 
+    private func spaceChanged() {
+        refreshVisibility()
+        // WindowServer may still list the outgoing Space during the transition.
+        visibilityWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.refreshVisibility() }
+        visibilityWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.65, execute: work)
+    }
+
+    private func refreshVisibility() {
+        guard let panel, let primary = NSScreen.screens.first else { return }
+        let metrics = presentation.metrics
+        let screen = IslandVisibility.quartzRect(metrics.screenFrame, primaryTop: primary.frame.maxY)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] ?? []
+        let fullScreen = windows.contains { window in
+            guard window[kCGWindowLayer as String] as? Int == 0,
+                  (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds) else { return false }
+            return IslandVisibility.coversScreen(rect, screen: screen)
+        }
+        let shouldShow = !fullScreen
+        guard desktopVisible != shouldShow else { return }
+        desktopVisible = shouldShow
+        if fullScreen {
+            panel.ignoresMouseEvents = true
+            panel.orderOut(nil)
+            cancelCollapse()
+            alertWork?.cancel()
+            alertWork = nil
+            restoreHoverAfterAlert = false
+            setMode(.collapsed)
+        } else {
+            panel.orderFrontRegardless()
+            updateMousePassthrough()
+        }
+    }
+
     func presentStatusChange() {
+        refreshVisibility()
+        guard desktopVisible else { return }
         alertWork?.cancel()
         cancelCollapse()
         // A later overlapping alert must keep where the island was before
@@ -142,9 +196,10 @@ final class IslandController {
     /// Screen parameters changed: the one moment the fixed panel moves,
     /// instantly and without animation.
     private func reposition() {
-        presentation.metrics = NotchMetrics.current()
+        presentation.metrics = NotchMetrics.current(for: panel?.screen ?? NSScreen.main ?? NSScreen.screens[0])
         panel?.setFrame(presentation.metrics.panelFrame(), display: true)
         syncSizes()
+        spaceChanged()
         updateMousePassthrough()
     }
 
@@ -270,7 +325,7 @@ final class IslandController {
     }
 
     private func handlePointer() {
-        guard panel != nil else { return }
+        guard desktopVisible else { return }
         let over = pointerIsOverIsland()
         switch presentation.mode {
         case .collapsed:
@@ -299,6 +354,7 @@ final class IslandController {
     }
 
     private func handleClick() {
+        guard desktopVisible else { return }
         guard presentation.mode == .collapsed || presentation.mode == .hover else { return }
         guard pointerIsOverIsland() else { return }
         cancelCollapse()
@@ -323,6 +379,7 @@ final class IslandController {
         momentum: Bool,
         ended: Bool
     ) {
+        guard desktopVisible else { return }
         if ended {
             scrollAccumulator = 0
             return
@@ -394,12 +451,26 @@ final class IslandController {
     /// moment they fade in. The hosting view's hit test still restricts
     /// actual hits to the live shape.
     private func updateMousePassthrough() {
-        guard let panel else { return }
+        guard desktopVisible, let panel else { return }
         let rect = liveIslandRect().union(targetIslandRect()).insetBy(dx: -2, dy: -2)
         let ignores = !rect.contains(NSEvent.mouseLocation)
         if panel.ignoresMouseEvents != ignores {
             panel.ignoresMouseEvents = ignores
         }
+    }
+}
+
+enum IslandVisibility {
+    // Quartz measures down from the primary display's top, including on secondary displays.
+    static func quartzRect(_ frame: CGRect, primaryTop: CGFloat) -> CGRect {
+        CGRect(x: frame.minX, y: primaryTop - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    /// A desktop window can fill everything below the menu bar or notch.
+    /// Only a window that also covers the top edge counts as fullscreen.
+    static func coversScreen(_ window: CGRect, screen: CGRect) -> Bool {
+        abs(window.minX - screen.minX) <= 1 && abs(window.maxX - screen.maxX) <= 1
+            && abs(window.minY - screen.minY) <= 1 && abs(window.maxY - screen.maxY) <= 1
     }
 }
 

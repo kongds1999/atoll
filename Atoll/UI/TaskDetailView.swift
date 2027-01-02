@@ -19,6 +19,7 @@ struct TaskDetailPanel: View {
 struct TaskDetailView: View {
     @Bindable var store: BoardStore
     @State private var progress = ""
+    @State private var labels = ""
     @State private var detail = ""
     @State private var sessionID = ""
     @State private var sessionTitle = ""
@@ -97,6 +98,15 @@ struct TaskDetailView: View {
                             .controlSize(.small)
                     }
 
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionLabel("标签")
+                        detailField("多个短标签用逗号分隔", text: $labels)
+                            .onSubmit { saveLabels(task) }
+                        Button("保存标签") { saveLabels(task) }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                    }
+
                     sessionSection(task)
 
                     Text("更新于 \(task.updatedAt.formatted(date: .abbreviated, time: .shortened))")
@@ -122,6 +132,9 @@ struct TaskDetailView: View {
                 if detail == oldValue {
                     detail = newValue
                 }
+            }
+            .onChange(of: task.labels) { old, new in
+                if labels == old.joined(separator: ", ") { labels = new.joined(separator: ", ") }
             }
             .onChange(of: task.progress) { oldValue, newValue in
                 if progress == oldValue {
@@ -215,6 +228,7 @@ struct TaskDetailView: View {
 
     private func sync(_ task: BoardTask) {
         progress = task.progress
+        labels = task.labels.joined(separator: ", ")
         detail = task.detail
         syncSession(task.session)
     }
@@ -224,6 +238,12 @@ struct TaskDetailView: View {
         sessionTitle = session?.title ?? ""
         sessionURL = session?.url ?? ""
         source = session?.source ?? .grokBuild
+    }
+
+    private func saveLabels(_ task: BoardTask) {
+        if let updated = try? store.update(id: task.id, patch: TaskPatch(labels: [labels])) {
+            labels = updated.labels.joined(separator: ", ")
+        }
     }
 
     private func saveProgress(_ task: BoardTask) {

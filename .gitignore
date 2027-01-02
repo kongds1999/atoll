@@ -12,3 +12,5 @@ xcuserdata/
 .derived-release/
 dist/
 .swiftpm/
+
+.derived-*/
